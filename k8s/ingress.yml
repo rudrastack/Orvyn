@@ -1,19 +1,19 @@
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: orvyn-ingress
-  labels:
-    app.kubernetes.io/name: orvyn-ingress
-spec:
-  ingressClassName: nginx
-  rules:
-   - http:
-      paths:
-      - pathType: Prefix
-        path: "/api/sandbox"
-        backend:
-          service:
-            name: sandbox-service
-            port:
-              number: 80
-              
+  apiVersion: networking.k8s.io/v1
+  kind: Ingress
+  metadata:
+    name: orvyn-ingress
+    labels:
+      app.kubernetes.io/name: orvyn-ingress
+  spec:
+    ingressClassName: nginx
+    rules:
+    - http:
+        paths:
+        - pathType: Prefix
+          path: "/api/sandbox"
+          backend:
+            service:
+              name: sandbox-service
+              port:
+                number: 80
+                

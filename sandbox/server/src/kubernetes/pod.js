@@ -10,9 +10,9 @@ export async function createPod(sandboxId) {
             }
         },
         spec: {
-            container: [
+            containers: [
                 {
-                    image: "template",
+                    image: "template:latest",
                     imagePullPolicy: "IfNotPresent",
                     name: "main-sandbox-container",
                     ports: [{ containerPort: 5173, name: "http" }],
