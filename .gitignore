@@ -1,0 +1,4 @@
+secrets.yml
+.env
+node_modules/
+dist/

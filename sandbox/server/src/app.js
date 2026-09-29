@@ -1,0 +1,18 @@
+import express from "express";
+import morgan from "morgan";
+import dotenv from "dotenv";
+
+dotenv.config();
+
+const app = express();
+
+app.use(morgan("dev"));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+
+app.get("/api/sandbox/health", (req, res) => {
+    res.status(200).json({ status: "healthy", version: "1.0.0" });
+});
+
+export default app;
