@@ -19,8 +19,9 @@ spec:
 
     spec:
       containers:
-        - image: router:v2
+        - image: router:latest
           name: router-server
+          imagePullPolicy: Never
 
           resources:
             requests:

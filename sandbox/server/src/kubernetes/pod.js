@@ -10,10 +10,29 @@ export async function createPod(sandboxId) {
             }
         },
         spec: {
+            volumes: [
+              {  name: "workspace-volume",
+                emptyDir: {}
+            }
+            ],
+            initContainers: [
+                {
+                    name:'init-container',
+                    image: "template:latest",
+                    imagePullPolicy: "Never",
+                    command: ["sh", "-c", "cp -r /workspace/. /seed/"],
+                    volumeMounts: [
+                        {
+                            name: "workspace-volume",
+                            mountPath: "/seed"
+                        }
+                    ]
+                }
+            ],
             containers: [
                 {
                     image: "template:latest",
-                    imagePullPolicy: "IfNotPresent",
+                    imagePullPolicy: "Never",
                     name: "main-sandbox-container",
                     ports: [{ containerPort: 5173, name: "http" }],
                     resources: {
@@ -25,7 +44,37 @@ export async function createPod(sandboxId) {
                             cpu: "250m",
                             memory: "500Mi"
                         }
-                    }
+                    },
+                    volumeMounts: [
+                        {
+                            name: "workspace-volume",
+                            mountPath: "/workspace"
+                        }
+                    ]
+
+                },
+                {
+                    image: "agent:latest",
+                    imagePullPolicy: "Never",
+                    name: "agent-container",
+                    ports: [{ containerPort: 3000, name: "http" }],
+                    resources: {
+                        limits: {
+                            cpu: "500m",
+                            memory: "1Gi"
+                        },
+                        requests: {
+                            cpu: "250m",
+                            memory: "500Mi"
+                        }
+                    },
+                    volumeMounts: [
+                        {
+                            name: "workspace-volume",
+                            mountPath: "/workspace"
+                        }
+                    ]
+
                 }
             ]
         }

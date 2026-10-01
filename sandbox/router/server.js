@@ -1,6 +1,5 @@
-import app from "./src/app.js"; 
+import app from "./src/app.js";
 
-
-app.listen(3000, () => {
+app.listen(3000, "0.0.0.0", () => {
     console.log(`sandbox router is running on port 3000`);
 });

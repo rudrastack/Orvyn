@@ -30,7 +30,8 @@ app.post("/api/sandbox/start", async (req, res) => {
         res.status(201).json({
             message: "sandbox environment created successfully",
             sandboxId,
-            previewUrl: `http://${sandboxId}.preview.localhost`
+            previewUrl: `http://${sandboxId}.preview.localhost`,
+            agentUrl: `http://${sandboxId}.agent.localhost`
         });
     } catch (error) {
         console.error("Sandbox creation failed:", error);
