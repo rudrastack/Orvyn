@@ -1,27 +1,39 @@
 import "dotenv/config";
-import { ChatMistralAI } from "@langchain/mistralai";
-import { listFiles, readFiles, updateFiles } from "./tools.js";
+
+import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { createAgent } from "langchain";
 
+import {
+    listFiles,
+    readFiles,
+    updateFiles
+} from "./tools.js";
 
-const model = new ChatMistralAI({
-    model: "mistral-medium-latest",
-    apiKey: process.env.MISTRAL_API_KEY,
-    temperature: 0.7,
+const model = new ChatGoogleGenerativeAI({
+    model: "gemini-3.8-flash",
+    apiKey: process.env.GOOGLE_API_KEY,
     maxOutputTokens: 1000,
 });
 
 const agent = createAgent({
     model,
-    tools: [listFiles, readFiles, updateFiles],
-
+    tools: [
+        listFiles,
+        readFiles,
+        updateFiles
+    ],
 });
 
-await agent.invoke({
-    message: [
+const result = await agent.invoke({
+    messages: [
         {
             role: "user",
-            content: "make small update in App.jsx using react and css"
+            content: `Update src/App.jsx.
+                    Change the main heading to:
+                   "Welcome to Orvyn 
+                   Do not modify any other files.`
         }
-    ]
-})
+    ],
+});
+
+console.log(result);
