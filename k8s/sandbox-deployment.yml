@@ -16,8 +16,8 @@ spec:
     spec:
       serviceAccountName: recourse-manager
       containers:
-      - image: sandbox:latest
-        imagePullPolicy: Never
+      - image: sandbox
+        imagePullPolicy: IfNotPresent
         name:  main-sandbox-container
         resources:
           limits:

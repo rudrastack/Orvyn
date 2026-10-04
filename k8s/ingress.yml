@@ -20,6 +20,17 @@ spec:
                 port:
                   number: 80
 
+    # AI API
+    - http:
+        paths:
+          - pathType: Prefix
+            path: "/api/ai"
+            backend:
+              service:
+                name: ai-service
+                port:
+                  number: 80
+
     # Sandbox preview
     - host: "*.preview.localhost"
       http:

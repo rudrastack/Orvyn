@@ -19,9 +19,9 @@ spec:
 
     spec:
       containers:
-        - image: router:latest
+        - image: router
           name: router-server
-          imagePullPolicy: Never
+          imagePullPolicy: IfNotPresent
 
           resources:
             requests:
