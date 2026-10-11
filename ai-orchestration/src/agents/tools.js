@@ -3,7 +3,7 @@ import { tool } from "langchain";
 import * as z from "zod";
 
 const AGENT_URL =
-    "http://01a10334-cece-705a-9028-9b4346b01e96.agent.localhost";
+    "http://sandbox-service-01a10d60-a853-74eb-9f89-7240aad52ab6:3000";
 
 export const listFiles = tool(
     async () => {
