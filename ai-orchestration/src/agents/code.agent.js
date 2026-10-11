@@ -1,13 +1,14 @@
 import "dotenv/config";
-import { ChatMistralAI } from "@langchain/mistralai"
-import { listFiles, readFiles, updateFiles } from "./tools.js";
+import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
+import { listFiles, readFiles, updateFiles } from "../tools.js";
 import { createAgent } from "langchain";
 
-const model = new ChatMistralAI({
-    model: "mistral-small-latest",
-    apiKey: process.env.MISTRAL_API_KEY,
-    "temperature": 0.7,
-})
+const model = new ChatGoogleGenerativeAI({
+    model: "gemini-3.8-flash",
+    apiKey: process.env.GEMINI_API_KEY,
+    temperature: 0.7,
+    maxOutputTokens: 8192 ,
+});
 
 const agent = (createAgent({
     model,
