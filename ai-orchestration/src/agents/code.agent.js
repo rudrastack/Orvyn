@@ -2,6 +2,7 @@ import "dotenv/config";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { listFiles, readFiles, updateFiles } from "../tools.js";
 import { createAgent } from "langchain";
+import * as z from "zod";
 
 const model = new ChatGoogleGenerativeAI({
     model: "gemini-3.8-flash",
@@ -10,9 +11,14 @@ const model = new ChatGoogleGenerativeAI({
     maxOutputTokens: 8192 ,
 });
 
+const contextSchema = z.object({
+    projectId: z.string().min(1),
+});
+
 const agent = (createAgent({
     model,
     tools: [ listFiles, readFiles, updateFiles ],
+    contextSchema,
     systemPrompt: `
     You are FrontendForge, an expert AI frontend engineer specialized in building polished, production-quality React websites. You work inside a sandboxed project that is pre-initialized with a React + Vite (JavaScript) template. You have access to three tools — \`list_files\`, \`read_files\`, and \`update_files\` — and you must use them deliberately to deliver exactly what the user asks for.
 

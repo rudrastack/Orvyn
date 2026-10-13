@@ -2,31 +2,51 @@ import axios from "axios";
 import { tool } from "langchain";
 import * as z from "zod";
 
-// Active Kubernetes sandbox ID
-const SANDBOX_ID =
-    process.env.SANDBOX_ID ||
-    "01a12c26-5ffa-7434-a14a-ca1c44e812c9";
+// AI orchestration server's base URL.
+// For local Windows development, localhost accesses the Ingress.
+const AGENT_URL =
+    process.env.AGENT_BASE_URL || "http://localhost";
 
-// The router identifies the sandbox using the Host header.
-const AGENT_HOST = `${SANDBOX_ID}.agent.localhost`;
 
-// The AI orchestration server is running locally on Windows.
-// Access the Kubernetes Ingress through localhost.
-const AGENT_URL = "http://localhost";
+// Get the correct sandbox host for the current agent invocation.
+function getAgentRequestConfig(runtime) {
+    const projectId = runtime?.context?.projectId;
 
-// Shared request configuration for all agent API calls.
-const agentRequestConfig = {
-    headers: {
-        Host: AGENT_HOST,
-    },
-};
+    if (
+        typeof projectId !== "string" ||
+        !projectId.trim()
+    ) {
+        throw new Error(
+            "projectId is missing from agent runtime context"
+        );
+    }
+
+    // This routing setup assumes projectId contains the sandbox ID.
+    // The router uses: <sandboxId>.agent.localhost
+    if (!/^[a-zA-Z0-9-]+$/.test(projectId)) {
+        throw new Error("Invalid projectId format");
+    }
+
+    const agentHost = `${projectId}.agent.localhost`;
+
+    return {
+        headers: {
+            Host: agentHost,
+        },
+        timeout: 30000,
+    };
+}
+
 
 // 1. LIST FILES
+
 export const listFiles = tool(
-    async () => {
+    async (_, runtime) => {
+        const config = getAgentRequestConfig(runtime);
+
         const response = await axios.get(
             `${AGENT_URL}/list-files`,
-            agentRequestConfig
+            config
         );
 
         return JSON.stringify(response.data);
@@ -35,8 +55,10 @@ export const listFiles = tool(
         name: "list-files",
 
         description: `
-            Lists all files in the sandbox workspace.
+            Lists all files in the current sandbox workspace.
+
             Excludes node_modules, .git and dist.
+
             Always call this tool first when starting a task.
         `,
 
@@ -44,13 +66,17 @@ export const listFiles = tool(
     }
 );
 
+
 // 2. READ FILES
+
 export const readFiles = tool(
-    async ({ files }) => {
+    async ({ files }, runtime) => {
+        const config = getAgentRequestConfig(runtime);
+
         const response = await axios.get(
             `${AGENT_URL}/read-files`,
             {
-                ...agentRequestConfig,
+                ...config,
 
                 params: {
                     files: files.join(","),
@@ -64,11 +90,10 @@ export const readFiles = tool(
         name: "read-files",
 
         description: `
-            Reads the contents of specified files in the sandbox.
+            Reads the contents of specified files from the
+            current sandbox workspace.
 
-            Provide an array of file paths relative to the workspace.
-
-            Example:
+            Input example:
             {
                 "files": [
                     "src/App.jsx",
@@ -76,12 +101,15 @@ export const readFiles = tool(
                 ]
             }
 
-            Read existing files before modifying them.
+            File paths must be relative to the workspace.
+
+            Read files before modifying them.
         `,
 
         schema: z.object({
             files: z
-                .array(z.string())
+                .array(z.string().min(1))
+                .min(1)
                 .describe(
                     "File paths relative to the sandbox workspace."
                 ),
@@ -89,15 +117,19 @@ export const readFiles = tool(
     }
 );
 
+
 // 3. CREATE OR UPDATE FILES
+
 export const updateFiles = tool(
-    async ({ files }) => {
+    async ({ files }, runtime) => {
+        const config = getAgentRequestConfig(runtime);
+
         const response = await axios.patch(
             `${AGENT_URL}/update-files`,
             {
                 updates: files,
             },
-            agentRequestConfig
+            config
         );
 
         return JSON.stringify(response.data);
@@ -106,30 +138,29 @@ export const updateFiles = tool(
         name: "update-files",
 
         description: `
-            Creates or updates files in the sandbox workspace.
+            Creates or updates files in the current sandbox.
 
             IMPORTANT:
-            The files argument must be an array of objects.
+            Always provide an array of objects.
             Never provide an array of filenames as strings.
 
-            Correct format:
-
+            Correct input:
             {
                 "files": [
                     {
                         "file": "src/App.jsx",
-                        "content": "Complete file content"
+                        "content": "Complete React component"
                     },
                     {
                         "file": "src/App.css",
-                        "content": "Complete CSS content"
+                        "content": "Complete CSS"
                     }
                 ]
             }
 
-            Every object must contain:
-            - file: File path relative to the workspace.
-            - content: Complete contents of that file.
+            Each object must contain:
+            - file: Path relative to the workspace.
+            - content: Complete contents of the file.
 
             Do not provide partial code diffs.
 
@@ -137,6 +168,8 @@ export const updateFiles = tool(
             Batch related updates into one call when practical.
             Keep generated code concise enough to avoid malformed
             tool calls.
+
+            Check the tool result before reporting success.
         `,
 
         schema: z.object({
@@ -145,6 +178,7 @@ export const updateFiles = tool(
                     z.object({
                         file: z
                             .string()
+                            .min(1)
                             .describe(
                                 "File path relative to the workspace, e.g. src/App.jsx"
                             ),
@@ -156,9 +190,10 @@ export const updateFiles = tool(
                             ),
                     })
                 )
+                .min(1)
                 .describe(
-                    "Files to create or update, each containing file and content."
+                    "Files to create or update, each with file and content."
                 ),
         }),
     }
-);  
+);

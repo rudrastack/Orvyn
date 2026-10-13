@@ -61,6 +61,31 @@ function getAgentProxy(sandboxId) {
     return agentProxies[sandboxId];
 }
 
+export function handleUpgrade(req, socket, head) {
+    const hostname = (req.headers.host || "")
+        .split(":")[0];
+
+    const [sandboxId, type] = hostname.split(".");
+
+    if (!sandboxId || type !== "preview") {
+        socket.destroy();
+        return;
+    }
+
+    try {
+        const proxy = getProxy(sandboxId);
+
+        proxy.upgrade(req, socket, head);
+    } catch (error) {
+        console.error(
+            "WebSocket proxy upgrade failed:",
+            error.message
+        );
+
+        socket.destroy();
+    }
+}
+
 
 // Dynamic routing
 app.use((req, res, next) => {

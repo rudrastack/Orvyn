@@ -5,12 +5,42 @@ const agentRouter = Router();
 
 agentRouter.post("/invoke", async (req, res) => {
     try {
-        const { message } = req.body;
-        const response = await agent.invoke({ messages: [message] });
-        res.status(200).json({ response });
+        const { message, projectId } = req.body;
+
+        if (
+            typeof message !== "string" ||
+            !message.trim() ||
+            typeof projectId !== "string" ||
+            !projectId.trim()
+        ) {
+            return res.status(400).json({
+                error: "message and projectId are required",
+            });
+        }
+
+        const response = await agent.invoke(
+            {
+                messages: [
+                    {
+                        role: "user",
+                        content: message,
+                    },
+                ],
+            },
+            {
+                context: {
+                    projectId,
+                },
+            }
+        );
+
+        return res.status(200).json({ response });
     } catch (error) {
-        console.error("Error invoke agent request:", error);
-        res.status(500).json({ error: "Internal Server Error" });
+        console.error("Error invoking agent:", error);
+
+        return res.status(500).json({
+            error: "Internal Server Error",
+        });
     }
 });
 
