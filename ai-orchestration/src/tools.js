@@ -41,14 +41,19 @@ function getAgentRequestConfig(runtime) {
 // 1. LIST FILES
 
 export const listFiles = tool(
+
     async (_, runtime) => {
+
         const config = getAgentRequestConfig(runtime);
+        runtime?.writer?.("Listing files in project directory...\n");
+
 
         const response = await axios.get(
             `${AGENT_URL}/list-files`,
             config
         );
 
+        runtime?.writer?.("Files listed successfully." + "Files:" + response.data.files.join(",") + "\n");
         return JSON.stringify(response.data);
     },
     {
@@ -73,6 +78,8 @@ export const readFiles = tool(
     async ({ files }, runtime) => {
         const config = getAgentRequestConfig(runtime);
 
+        runtime?.writer?.("Reading Files...")
+
         const response = await axios.get(
             `${AGENT_URL}/read-files`,
             {
@@ -84,6 +91,7 @@ export const readFiles = tool(
             }
         );
 
+        runtime?.writer?.("Files read successfully.\n")
         return JSON.stringify(response.data);
     },
     {
@@ -124,6 +132,8 @@ export const updateFiles = tool(
     async ({ files }, runtime) => {
         const config = getAgentRequestConfig(runtime);
 
+        runtime?.writer?.("Updating files...\n")
+
         const response = await axios.patch(
             `${AGENT_URL}/update-files`,
             {
@@ -132,6 +142,7 @@ export const updateFiles = tool(
             config
         );
 
+        runtime?.writer?.("Files updated successfully.\n")
         return JSON.stringify(response.data);
     },
     {

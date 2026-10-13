@@ -7,6 +7,12 @@ agentRouter.post("/invoke", async (req, res) => {
     try {
         const { message, projectId } = req.body;
 
+        res.writeHead(200,{
+            'Content-Type': 'text/event-stream',
+            'cache-control': 'no-cache',
+            'connection': 'keep-alive'
+        });
+
         if (
             typeof message !== "string" ||
             !message.trim() ||
@@ -18,7 +24,7 @@ agentRouter.post("/invoke", async (req, res) => {
             });
         }
 
-        const response = await agent.invoke(
+        const response = await agent.stream(
             {
                 messages: [
                     {
@@ -31,8 +37,13 @@ agentRouter.post("/invoke", async (req, res) => {
                 context: {
                     projectId,
                 },
+                streamMode: "custom"
+            });
+
+            for await (const chunk of response) {
+                console.log(chunk)
+                res.write(`data: ${chunk}\n\n`)
             }
-        );
 
         return res.status(200).json({ response });
     } catch (error) {
