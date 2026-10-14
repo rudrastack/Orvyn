@@ -68,3 +68,15 @@ spec:
                 name: router-service
                 port:
                   number: 80
+
+    # Socket.io
+    - host: localhost
+      http:
+       paths:
+       - path: /socket.io
+         pathType: ImplementationSpecific
+         backend:
+          service:
+            name: router-service
+            port:
+              number: 80

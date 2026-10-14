@@ -43,6 +43,7 @@ function getProxy(sandboxId) {
             target,
             changeOrigin: true,
             ws: true,
+
             on: {
                 error(error, req, res) {
                     console.error(
@@ -78,6 +79,7 @@ function getAgentProxy(sandboxId) {
             target,
             changeOrigin: true,
             ws: true,
+
             on: {
                 error(error, req, res) {
                     console.error(
@@ -102,7 +104,18 @@ function getAgentProxy(sandboxId) {
 }
 
 /* =========================================
-   SHARED HOSTNAME PARSER
+   SANDBOX ID VALIDATION
+========================================= */
+
+function isValidSandboxId(sandboxId) {
+    return (
+        typeof sandboxId === "string" &&
+        /^[a-zA-Z0-9-]{1,100}$/.test(sandboxId)
+    );
+}
+
+/* =========================================
+   HOSTNAME ROUTING
 ========================================= */
 
 function getSandboxRoute(hostHeader) {
@@ -126,32 +139,68 @@ function getSandboxRoute(hostHeader) {
 
 /* =========================================
    WEBSOCKET UPGRADE HANDLER
-   Supports preview AND agent hostnames.
+
+   Supports:
+   1. <sandboxId>.preview.localhost
+   2. <sandboxId>.agent.localhost
+   3. localhost/socket.io/?sandboxId=<id>
 ========================================= */
 
 export function handleUpgrade(req, socket, head) {
-    const route = getSandboxRoute(req.headers.host);
+    const requestUrl = new URL(
+        req.url || "/",
+        "http://localhost"
+    );
 
-    if (!route) {
-        console.warn(
-            "[WebSocket] Invalid hostname:",
-            req.headers.host
+    const isSocketIoPath =
+        requestUrl.pathname === "/socket.io" ||
+        requestUrl.pathname.startsWith("/socket.io/");
+
+    let proxy;
+
+    if (isSocketIoPath) {
+        // Stable localhost endpoint for frontend Socket.IO clients.
+        const sandboxId = requestUrl.searchParams.get("sandboxId");
+
+        if (!isValidSandboxId(sandboxId)) {
+            console.warn(
+                "[WebSocket] Missing or invalid sandboxId"
+            );
+
+            socket.destroy();
+            return;
+        }
+
+        console.log(
+            `[WebSocket] Socket.IO connection for sandbox ${sandboxId}`
         );
 
-        socket.destroy();
-        return;
+        proxy = getAgentProxy(sandboxId);
+    } else {
+        // Preserve existing hostname-based routing.
+        const route = getSandboxRoute(req.headers.host);
+
+        if (!route) {
+            console.warn(
+                "[WebSocket] Invalid hostname:",
+                req.headers.host
+            );
+
+            socket.destroy();
+            return;
+        }
+
+        const { sandboxId, type } = route;
+
+        console.log(
+            `[WebSocket] ${type} connection for sandbox ${sandboxId}`
+        );
+
+        proxy =
+            type === "preview"
+                ? getProxy(sandboxId)
+                : getAgentProxy(sandboxId);
     }
-
-    const { sandboxId, type } = route;
-
-    const proxy =
-        type === "preview"
-            ? getProxy(sandboxId)
-            : getAgentProxy(sandboxId);
-
-    console.log(
-        `[WebSocket] ${type} connection for sandbox ${sandboxId}`
-    );
 
     try {
         proxy.upgrade(req, socket, head);
@@ -170,6 +219,25 @@ export function handleUpgrade(req, socket, head) {
 ========================================= */
 
 app.use((req, res, next) => {
+    const isSocketIoPath =
+        req.path === "/socket.io" ||
+        req.path.startsWith("/socket.io/");
+
+    // Socket.IO HTTP polling and handshake requests.
+    if (isSocketIoPath) {
+        const sandboxId = req.query.sandboxId;
+
+        if (!isValidSandboxId(sandboxId)) {
+            return res.status(400).json({
+                success: false,
+                error: "A valid sandboxId query parameter is required",
+            });
+        }
+
+        return getAgentProxy(sandboxId)(req, res, next);
+    }
+
+    // Existing hostname-based HTTP routing.
     const route = getSandboxRoute(req.headers.host);
 
     if (!route) {
