@@ -6,79 +6,158 @@ const app = express();
 
 app.use(morgan("combined"));
 
+/* =========================================
+   HEALTH CHECKS
+========================================= */
+
 app.get("/api/status/healthz", (req, res) => {
     res.status(200).json({
         status: "healthy",
-        version: "1.0.0"
+        version: "1.0.0",
     });
 });
 
 app.get("/api/status/readyz", (req, res) => {
     res.status(200).json({
         status: "ready",
-        version: "1.0.0"
+        version: "1.0.0",
     });
 });
 
-const proxies = {};
-const agentProxies = {};
+/* =========================================
+   DYNAMIC PROXY CACHES
+========================================= */
 
+const proxies = new Map();
+const agentProxies = new Map();
 
-// Preview Proxy
+/* =========================================
+   PREVIEW HTTP PROXY
+========================================= */
+
 function getProxy(sandboxId) {
+    if (!proxies.has(sandboxId)) {
+        const target = `http://sandbox-service-${sandboxId}:80`;
 
-    const target = `http://sandbox-service-${sandboxId}:80`;
-
-    if (!proxies[sandboxId]) {
-
-        proxies[sandboxId] = createProxyMiddleware({
+        const proxy = createProxyMiddleware({
             target,
             changeOrigin: true,
-            ws: true
+            ws: true,
+            on: {
+                error(error, req, res) {
+                    console.error(
+                        `[Preview Proxy] ${sandboxId}:`,
+                        error.message
+                    );
+
+                    if (res && !res.headersSent) {
+                        res.status(502).json({
+                            success: false,
+                            error: "Preview proxy failed",
+                        });
+                    }
+                },
+            },
         });
 
+        proxies.set(sandboxId, proxy);
     }
 
-    return proxies[sandboxId];
+    return proxies.get(sandboxId);
 }
 
+/* =========================================
+   AGENT HTTP PROXY
+========================================= */
 
-// Agent Proxy
 function getAgentProxy(sandboxId) {
+    if (!agentProxies.has(sandboxId)) {
+        const target = `http://sandbox-service-${sandboxId}:3000`;
 
-    const target = `http://sandbox-service-${sandboxId}:3000`;
-
-    if (!agentProxies[sandboxId]) {
-
-        agentProxies[sandboxId] = createProxyMiddleware({
+        const proxy = createProxyMiddleware({
             target,
             changeOrigin: true,
-            ws: true
+            ws: true,
+            on: {
+                error(error, req, res) {
+                    console.error(
+                        `[Agent Proxy] ${sandboxId}:`,
+                        error.message
+                    );
+
+                    if (res && !res.headersSent) {
+                        res.status(502).json({
+                            success: false,
+                            error: "Agent proxy failed",
+                        });
+                    }
+                },
+            },
         });
 
+        agentProxies.set(sandboxId, proxy);
     }
 
-    return agentProxies[sandboxId];
+    return agentProxies.get(sandboxId);
 }
+
+/* =========================================
+   SHARED HOSTNAME PARSER
+========================================= */
+
+function getSandboxRoute(hostHeader) {
+    const hostname = (hostHeader || "")
+        .split(":")[0]
+        .toLowerCase();
+
+    const match = hostname.match(
+        /^([a-z0-9-]+)\.(preview|agent)\.localhost$/
+    );
+
+    if (!match) {
+        return null;
+    }
+
+    return {
+        sandboxId: match[1],
+        type: match[2],
+    };
+}
+
+/* =========================================
+   WEBSOCKET UPGRADE HANDLER
+   Supports preview AND agent hostnames.
+========================================= */
 
 export function handleUpgrade(req, socket, head) {
-    const hostname = (req.headers.host || "")
-        .split(":")[0];
+    const route = getSandboxRoute(req.headers.host);
 
-    const [sandboxId, type] = hostname.split(".");
+    if (!route) {
+        console.warn(
+            "[WebSocket] Invalid hostname:",
+            req.headers.host
+        );
 
-    if (!sandboxId || type !== "preview") {
         socket.destroy();
         return;
     }
 
-    try {
-        const proxy = getProxy(sandboxId);
+    const { sandboxId, type } = route;
 
+    const proxy =
+        type === "preview"
+            ? getProxy(sandboxId)
+            : getAgentProxy(sandboxId);
+
+    console.log(
+        `[WebSocket] ${type} connection for sandbox ${sandboxId}`
+    );
+
+    try {
         proxy.upgrade(req, socket, head);
     } catch (error) {
         console.error(
-            "WebSocket proxy upgrade failed:",
+            "[WebSocket] Upgrade failed:",
             error.message
         );
 
@@ -86,36 +165,34 @@ export function handleUpgrade(req, socket, head) {
     }
 }
 
+/* =========================================
+   DYNAMIC HTTP ROUTING
+========================================= */
 
-// Dynamic routing
 app.use((req, res, next) => {
+    const route = getSandboxRoute(req.headers.host);
 
-    const host = req.headers.host || "";
+    if (!route) {
+        return res.status(404).json({
+            success: false,
+            message: "Invalid sandbox hostname",
+        });
+    }
 
-    const hostname = host.split(":")[0];
-
-    const parts = hostname.split(".");
-
-    const sandboxId = parts[0];
-    const type = parts[1];
-
+    const { sandboxId, type } = route;
 
     if (type === "agent") {
-
         return getAgentProxy(sandboxId)(req, res, next);
-
     }
 
     if (type === "preview") {
-
         return getProxy(sandboxId)(req, res, next);
-
     }
 
     return res.status(404).json({
-        message: "Invalid sandbox host"
+        success: false,
+        message: "Invalid sandbox route",
     });
-
 });
 
 export default app;

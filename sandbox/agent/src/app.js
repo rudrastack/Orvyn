@@ -1,15 +1,34 @@
+import { Server } from "socket.io";
 import express from "express";
 import morgan from "morgan";
 import path from "path";
+import cors from "cors"
+import http from "http"
 import fs from "fs";
+import os from "os"
+import * as pty from "node-pty";
 
+
+const WORKING_DIR = "/workspace";
 const app = express();
+const httpServer = http.createServer(app)
 
 app.use(morgan("dev"));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cors({
+    methods: [ "GET", "POST", "PATCH", "DELETE" ],
+    origin: "*",
+}));
 
-const WORKING_DIR = "/workspace";
+const io = new Server(httpServer, {
+    path: "/socket.io/",
+    cors: {
+        origin: "*",
+        methods: ["GET", "POST", "PATCH"]
+    }
+});
+
 
 app.get("/", (req, res) => {    
     res.status(200).json({
@@ -18,6 +37,45 @@ app.get("/", (req, res) => {
     });
 });
 
+const shell = process.env.shell || 'bash'
+
+// Spawn the pty process
+const ptyProcess = pty.spawn(shell, [], {
+    name: 'xterm-color',
+    cols: 80,
+    rows: 30,
+    cwd: '/workspace',
+    env: process.env    
+})
+
+ptyProcess.onData((data) => {
+    io.emit("terminal-output", data)
+});
+
+ptyProcess.onExit(({exitCode, signal }) => {
+    console.log(`Process exited with code ${exitCode} and signal ${signal}`);
+});
+
+io.on("connection", (socket) => {
+    console.log("Socket.IO client connected:", socket.id);
+
+    socket.emit("connected", {
+        success: true,
+        message: "Orvyn sandbox agent connected",
+    });
+
+    socket.on("terminal-input", (data) => {
+        ptyProcess.write(data);
+    });
+
+    socket.on("disconnect", (reason) => {
+        console.log(
+            "Socket.IO client disconnected:",
+            socket.id,
+            reason
+        );
+    });
+});
 /**
  * @route GET /list-files
  * @description Lists all files in the working directory and its subdirectories. Returns a JSON object with the file paths relative to the working directory. exclude directories like node_modules, .git,dist, etc.
@@ -168,4 +226,5 @@ app.post("/create-files", async (req, res) => {
 })
 
 
-export default app;     
+export { httpServer, io };
+export default app;

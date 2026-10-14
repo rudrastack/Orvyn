@@ -1,6 +1,8 @@
-import app from "./src/app.js";
+import { httpServer } from "./src/app.js";
 
+const PORT = 3000;
 
-app.listen(3000, () => {
-    console.log(`sandbox agent is running on port 3000`);
+httpServer.listen(PORT, "0.0.0.0", () => {
+    console.log(`Sandbox agent running on port ${PORT}`);
+    console.log("Socket.IO endpoint: /socket.io/");
 });
