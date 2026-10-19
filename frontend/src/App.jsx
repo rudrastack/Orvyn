@@ -7,7 +7,7 @@ import PreviewPanel from './components/PreviewPanel';
 import TerminalDrawer from './components/TerminalDrawer';
 import FileViewerModal from './components/FileViewerModal';
 import { fetchFiles } from './store/slices/filesSlice';
-import { connectTerminalSocket } from './services/socket';
+import { connectTerminalSocket, isTerminalConnected } from './services/socket';
 import { 
   appendTerminalOutput, 
   setTerminalStatus, 
@@ -23,7 +23,9 @@ export default function App() {
   // Restore/reconnect session on refresh if sandboxId was persisted
   useEffect(() => {
     if (sandboxId) {
-      dispatch(setTerminalStatus('connecting'));
+      if (!isTerminalConnected()) {
+        dispatch(setTerminalStatus('connecting'));
+      }
       connectTerminalSocket({
         sandboxId,
         onConnected: (payload) => {
@@ -40,12 +42,15 @@ export default function App() {
           dispatch(setTerminalError(err));
         }
       });
-
-      if (agentUrl) {
-        dispatch(fetchFiles(agentUrl));
-      }
     }
-  }, [sandboxId, agentUrl, dispatch]);
+  }, [sandboxId, dispatch]);
+
+  // Fetch project files when agentUrl is available
+  useEffect(() => {
+    if (agentUrl) {
+      dispatch(fetchFiles(agentUrl));
+    }
+  }, [agentUrl, dispatch]);
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-surface-base text-text-primary">

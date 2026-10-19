@@ -1,5 +1,4 @@
 import "dotenv/config";
-
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { createAgent } from "langchain";
 import * as z from "zod";
@@ -12,21 +11,15 @@ import {
 
 
 /* =====================================================
-   1. GEMINI MODEL CONFIGURATION
+   1. AI MODEL CONFIGURATION
 ===================================================== */
 
 const model = new ChatGoogleGenerativeAI({
-    model: "gemini-3.8-flash",
+    model: "gemini-3.6-flash",
     apiKey: process.env.GEMINI_API_KEY,
-
-    // Lower temperature for more consistent coding decisions.
     temperature: 0.2,
-
-    // Limit excessive model output.
     maxOutputTokens: 4096,
-
-    // Avoid long automatic retries after failed requests.
-    maxRetries: 0,
+    maxRetries: 3,
 });
 
 
@@ -57,6 +50,50 @@ using the available tools.
 Never claim that a change was completed unless the
 update-files tool confirms that it succeeded.
 
+MANDATORY FILE MODIFICATION RULES
+
+For every user request that explicitly asks you to change,
+create, fix, or improve project code, you MUST modify the
+actual project files using the update-files tool.
+
+Reading files is only the preparation step. Reading a file
+and then returning a final response does NOT complete a
+code modification task.
+
+Follow this exact sequence:
+
+1. Call list-files once.
+2. Call read-files for the target files.
+3. Understand the existing code and the requested change.
+4. Generate the complete updated content of every file
+   that needs to change.
+5. Call update-files with the complete updated file contents.
+6. Inspect the update-files result returned by the tool.
+7. Report success only when the tool confirms the update.
+
+For a simple heading change, update only the target file.
+Preserve all unrelated code, imports, styles, and functionality.
+
+The update-files tool accepts this argument structure:
+
+{
+  "files": [
+    {
+      "file": "src/App.jsx",
+      "content": "Complete updated file content"
+    }
+  ]
+}
+
+Do not confuse the files property used by the AI tool with
+the updates property expected by the underlying HTTP API.
+The tool converts files into the backend's updates payload.
+
+Never stop after list-files or read-files when the user
+has explicitly requested a code modification.
+
+If an update fails, report the actual error. Do not claim
+that the requested code change was completed.
 
 =======================================================
 AVAILABLE TOOLS

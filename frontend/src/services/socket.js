@@ -2,10 +2,16 @@ import { io } from 'socket.io-client';
 
 /**
  * Socket.IO client manager for Orvyn Sandbox Terminal
- * Maintains a single active socket connection per sandbox.
+ * Maintains a single active socket connection per active sandbox using polling transport.
  */
 let activeSocket = null;
 let currentSandboxId = null;
+let currentCallbacks = {
+  onConnected: null,
+  onOutput: null,
+  onDisconnect: null,
+  onError: null
+};
 
 export function connectTerminalSocket({
   sandboxId,
@@ -19,61 +25,76 @@ export function connectTerminalSocket({
     return null;
   }
 
-  // If already connected to this sandbox, don't duplicate
-  if (activeSocket && currentSandboxId === sandboxId && activeSocket.connected) {
+  // Update current callbacks so listeners remain fresh
+  currentCallbacks = {
+    onConnected,
+    onOutput,
+    onDisconnect,
+    onError
+  };
+
+  // If already connecting or connected to this sandbox, reuse the active connection
+  if (activeSocket && currentSandboxId === sandboxId) {
+    if (activeSocket.connected && onConnected) {
+      onConnected({ success: true, message: 'Orvyn sandbox agent connected' });
+    }
     return activeSocket;
   }
 
-  // Disconnect previous socket if exists
+  // Disconnect previous socket if switching sandboxes
   disconnectTerminalSocket();
 
   currentSandboxId = sandboxId;
 
   try {
-    // In Vite dev, connecting to current origin routes through the proxy for /socket.io
+    // Configure Socket.IO with polling transport only, disabling websocket upgrades
     const socket = io({
       path: '/socket.io/',
       query: {
         sandboxId: sandboxId
       },
-      transports: ['websocket', 'polling'],
+      transports: ['polling'],
+      upgrade: false,
       reconnection: true,
-      reconnectionAttempts: 5,
-      reconnectionDelay: 1000
+      reconnectionAttempts: 10,
+      reconnectionDelay: 1000,
+      timeout: 10000
     });
 
     socket.on('connect', () => {
-      // Socket connected to server
+      // Socket HTTP polling handshake succeeded
     });
 
     socket.on('connected', (payload) => {
-      if (onConnected) {
-        onConnected(payload);
+      if (currentCallbacks.onConnected) {
+        currentCallbacks.onConnected(payload);
       }
     });
 
     socket.on('terminal-output', (data) => {
-      if (onOutput && data) {
-        onOutput(typeof data === 'string' ? data : String(data));
+      if (currentCallbacks.onOutput && data) {
+        currentCallbacks.onOutput(typeof data === 'string' ? data : String(data));
       }
     });
 
     socket.on('disconnect', (reason) => {
-      if (onDisconnect) {
-        onDisconnect(reason);
+      if (currentCallbacks.onDisconnect) {
+        currentCallbacks.onDisconnect(reason);
       }
     });
 
     socket.on('connect_error', (err) => {
-      if (onError) {
-        onError(err.message || 'Terminal connection failed');
+      if (currentCallbacks.onError) {
+        currentCallbacks.onError(err?.message || 'Terminal connection error');
       }
     });
 
     activeSocket = socket;
     return socket;
   } catch (err) {
-    if (onError) onError(err.message || 'Failed to initialize socket');
+    if (currentCallbacks.onError) {
+      currentCallbacks.onError(err?.message || 'Failed to initialize socket');
+    }
     return null;
   }
 }
@@ -83,8 +104,7 @@ export function sendTerminalInput(input) {
     console.warn('Terminal socket is not connected');
     return false;
   }
-  
-  // Format input: ensure proper return carriage if sending a command
+
   activeSocket.emit('terminal-input', input);
   return true;
 }
@@ -95,6 +115,12 @@ export function disconnectTerminalSocket() {
     activeSocket.disconnect();
     activeSocket = null;
     currentSandboxId = null;
+    currentCallbacks = {
+      onConnected: null,
+      onOutput: null,
+      onDisconnect: null,
+      onError: null
+    };
   }
 }
 

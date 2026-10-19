@@ -39,8 +39,11 @@ spec:
           initialDelaySeconds: 30
           timeoutSeconds: 10
         env:
-        - name:  ENVVARNAME
-          value:  ENVVARVALUE       
+        - name: SANDBOX_AGENT_IMAGE
+          value: "agent:socketio-v1"
+        - name: SANDBOX_TEMPLATE_IMAGE
+          value: "template:latest"
+          
         ports:
         - containerPort:  3000
           name:  main-sandbox

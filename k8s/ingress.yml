@@ -1,20 +1,15 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
+
 metadata:
   name: orvyn-ingress
-  
+
   annotations:
-    # Time in seconds to wait for a response from the pod
     nginx.ingress.kubernetes.io/proxy-read-timeout: "6000"
-    
-    # Time in seconds to wait for data to be sent to the pod
     nginx.ingress.kubernetes.io/proxy-send-timeout: "6000"
-    
-    # Time in seconds to establish a connection to the pod
     nginx.ingress.kubernetes.io/proxy-connect-timeout: "6000"
 
     nginx.ingress.kubernetes.io/affinity: "cookie"
-
     nginx.ingress.kubernetes.io/session-cookie-name: "route"
 
   labels:
@@ -24,59 +19,57 @@ spec:
   ingressClassName: nginx
 
   rules:
-    # Sandbox API
-    - http:
+    # Frontend API routes and Socket.IO
+    - host: localhost
+      http:
         paths:
-          - pathType: Prefix
-            path: "/api/sandbox"
+          # Sandbox API
+          - path: /api/sandbox
+            pathType: Prefix
             backend:
               service:
                 name: sandbox-service
                 port:
                   number: 80
 
-    # AI API
-    - http:
-        paths:
-          - pathType: Prefix
-            path: "/api/ai"
+          # AI orchestration API
+          - path: /api/ai
+            pathType: Prefix
             backend:
               service:
                 name: ai-service
                 port:
                   number: 80
 
-    # Sandbox preview
-    - host: "*.preview.localhost"
-      http:
-        paths:
-          - pathType: Prefix
-            path: "/"
-            backend:
-              service:
-                name: router-service
-                port:
-                  number: 80
-    # 
-    - host: "*.agent.localhost"
-      http:
-        paths:
-          - pathType: Prefix
-            path: "/"
+          # Socket.IO
+          - path: /socket.io
+            pathType: ImplementationSpecific
             backend:
               service:
                 name: router-service
                 port:
                   number: 80
 
-    # Socket.io
-    - host: localhost
+    # Dynamic sandbox preview
+    - host: "*.preview.localhost"
       http:
-       paths:
-       - path: /socket.io
-         pathType: ImplementationSpecific
-         backend:
-          service:
-            name: router-service
-            port:
-              number: 80
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: router-service
+                port:
+                  number: 80
+
+    # Dynamic sandbox agent
+    - host: "*.agent.localhost"
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: router-service
+                port:
+                  number: 80

@@ -6,7 +6,7 @@ const agentRouter = Router();
 agentRouter.post("/invoke", async (req, res) => {
     const { message, projectId } = req.body ?? {};
 
-    // 1. Validate before starting the streaming response
+    // 1. Validate the request before starting the stream.
     if (
         typeof message !== "string" ||
         !message.trim() ||
@@ -19,8 +19,11 @@ agentRouter.post("/invoke", async (req, res) => {
         });
     }
 
+    // Keep this state local to the current request.
+    let filesUpdated = false;
+
     try {
-        // 2. Configure Server-Sent Events (SSE)
+        // 2. Configure Server-Sent Events (SSE).
         res.set({
             "Content-Type": "text/event-stream; charset=utf-8",
             "Cache-Control": "no-cache, no-transform",
@@ -28,7 +31,7 @@ agentRouter.post("/invoke", async (req, res) => {
             "X-Accel-Buffering": "no",
         });
 
-        // 3. Start the agent
+        // 3. Start the AI agent.
         const stream = await agent.stream(
             {
                 messages: [
@@ -42,37 +45,81 @@ agentRouter.post("/invoke", async (req, res) => {
                 context: {
                     projectId,
                 },
-                streamMode: "custom",
+                streamMode: ["custom", "updates"],
             }
         );
 
-        // 4. Forward progress messages to Postman
-        for await (const chunk of stream) {
+        // 4. Forward progress events to the client.
+        for await (const [mode, chunk] of stream) {
+            if (mode === "updates") {
+                const diagnostic = JSON.stringify(
+                    chunk,
+                    (key, value) =>
+                        typeof value === "string" && value.length > 300
+                            ? `${value.slice(0, 300)}...[truncated ${value.length} chars]`
+                            : value
+                );
+
+                console.log("[Agent trace]", diagnostic);
+                continue;
+            }
+
             console.log("[Agent progress]", chunk);
 
+            // The update-files tool currently writes this message
+            // after its PATCH request succeeds.
+            const chunkText =
+                typeof chunk === "string"
+                    ? chunk
+                    : JSON.stringify(chunk ?? "");
+
+            if (
+                chunkText
+                    .toLowerCase()
+                    .includes("files updated successfully.")
+            ) {
+                filesUpdated = true;
+            }
+
+            // Preserve the existing streaming format.
             res.write(
                 `data: ${JSON.stringify(chunk)}\n\n`
             );
         }
 
-        // 5. Send completion event
-        res.write(
-            `event: done\ndata: ${JSON.stringify({
+        // 5. Report the actual outcome.
+        // Completing the stream alone does not prove a file update.
+        const completionEvent = filesUpdated
+            ? {
                 success: true,
-                message: "Agent execution completed",
-            })}\n\n`
+                executionCompleted: true,
+                filesUpdated: true,
+                message: "File changes were applied successfully.",
+            }
+            : {
+                success: false,
+                executionCompleted: true,
+                filesUpdated: false,
+                error: "NO_FILE_UPDATE_CONFIRMED",
+                message:
+                    "Agent execution ended without confirming a file update.",
+            };
+
+        res.write(
+            `event: done\ndata: ${JSON.stringify(
+                completionEvent
+            )}\n\n`
         );
 
-        // 6. End the streaming response
+        // 6. End the stream.
         return res.end();
-
     } catch (error) {
         console.error(
             "Error invoking agent:",
             error?.stack || error
         );
 
-        // The client may have disconnected
+        // Do not write another response if the client disconnected.
         if (res.destroyed || res.writableEnded) {
             return;
         }
@@ -82,6 +129,7 @@ agentRouter.post("/invoke", async (req, res) => {
 
         const errorData = {
             success: false,
+            filesUpdated: false,
             error: error.name || "AgentError",
             message:
                 status === 429
@@ -89,7 +137,7 @@ agentRouter.post("/invoke", async (req, res) => {
                     : error.message || "Agent execution failed.",
         };
 
-        // If streaming has not started, return a normal JSON error
+        // If the stream has not started, return a normal JSON error.
         if (!res.headersSent) {
             res.removeHeader("Content-Type");
             res.removeHeader("Cache-Control");
@@ -99,7 +147,7 @@ agentRouter.post("/invoke", async (req, res) => {
             return res.status(status).json(errorData);
         }
 
-        // Otherwise, send an error event through the existing stream
+        // If streaming has started, send an SSE error event.
         try {
             res.write(
                 `event: error\ndata: ${JSON.stringify({
@@ -120,4 +168,4 @@ agentRouter.post("/invoke", async (req, res) => {
     }
 });
 
-export default agentRouter; 
+export default agentRouter;

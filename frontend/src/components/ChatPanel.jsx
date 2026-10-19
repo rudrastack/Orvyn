@@ -15,7 +15,7 @@ import {
 } from '../store/slices/workspaceSlice';
 import { fetchFiles } from '../store/slices/filesSlice';
 import { createSandbox, invokeAgentStream } from '../services/api';
-import { connectTerminalSocket } from '../services/socket';
+import { connectTerminalSocket, isTerminalConnected } from '../services/socket';
 import { 
   appendTerminalOutput, 
   setTerminalStatus, 
@@ -80,7 +80,9 @@ export default function ChatPanel() {
   };
 
   const setupSandboxSocket = (id) => {
-    dispatch(setTerminalStatus('connecting'));
+    if (!isTerminalConnected()) {
+      dispatch(setTerminalStatus('connecting'));
+    }
     connectTerminalSocket({
       sandboxId: id,
       onConnected: (payload) => {

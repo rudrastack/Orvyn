@@ -19,8 +19,10 @@ export default defineConfig({
         target: 'http://localhost',
         ws: true,
         changeOrigin: true,
-        secure: false
-      }
+        secure: false,
+        timeout: 60000,
+        proxyTimeout: 60000,
+      },
     }
   }
 })

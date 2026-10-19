@@ -1,6 +1,16 @@
 import { k8sCoreV1Api } from './config.js';
 
 export async function createPod(sandboxId) {
+
+    const AGENT_IMAGE = process.env.SANDBOX_AGENT_IMAGE;
+    const TEMPLATE_IMAGE = process.env.SANDBOX_TEMPLATE_IMAGE;
+
+    if (!AGENT_IMAGE || !TEMPLATE_IMAGE) {
+        throw new Error(
+            "Missing SANDBOX_AGENT_IMAGE or SANDBOX_TEMPLATE_IMAGE"
+        );
+    }
+
     const podManifest = {
         metadata: {
             name: `sandbox-pod-${sandboxId}`,
@@ -11,14 +21,15 @@ export async function createPod(sandboxId) {
         },
         spec: {
             volumes: [
-              {  name: "workspace-volume",
-                emptyDir: {}
-            }
+                {
+                    name: "workspace-volume",
+                    emptyDir: {}
+                }
             ],
             initContainers: [
                 {
-                    name:'init-container',
-                    image: "template",
+                    name: 'init-container',
+                    image: TEMPLATE_IMAGE,
                     imagePullPolicy: "IfNotPresent",
                     command: ["sh", "-c", "cp -r /workspace/. /seed/"],
                     volumeMounts: [
@@ -31,7 +42,7 @@ export async function createPod(sandboxId) {
             ],
             containers: [
                 {
-                    image: "template",
+                    image: TEMPLATE_IMAGE,
                     imagePullPolicy: "IfNotPresent",
                     name: "main-sandbox-container",
                     ports: [{ containerPort: 5173, name: "http" }],
@@ -42,7 +53,7 @@ export async function createPod(sandboxId) {
                         },
                         requests: {
                             cpu: "250m",
-                            memory: "500Mi"
+                            memory: "256Mi"
                         }
                     },
                     volumeMounts: [
@@ -54,7 +65,7 @@ export async function createPod(sandboxId) {
 
                 },
                 {
-                    image: "agent",
+                    image: AGENT_IMAGE,
                     imagePullPolicy: "IfNotPresent",
                     name: "agent-container",
                     ports: [{ containerPort: 3000, name: "http" }],
@@ -65,7 +76,7 @@ export async function createPod(sandboxId) {
                         },
                         requests: {
                             cpu: "250m",
-                            memory: "500Mi"
+                            memory: "256Mi"
                         }
                     },
                     volumeMounts: [

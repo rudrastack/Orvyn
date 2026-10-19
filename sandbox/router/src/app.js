@@ -6,6 +6,63 @@ const app = express();
 
 app.use(morgan("combined"));
 
+function handleProxyError(type, sandboxId, error, res) {
+    console.error(
+        `[${type} Proxy] ${sandboxId}:`,
+        error?.message || error
+    );
+
+    if (!res) {
+        return;
+    }
+
+    // A proxy error callback may receive a raw Node.js
+    // ServerResponse rather than an Express Response.
+    if (
+        typeof res.writeHead === "function" &&
+        typeof res.end === "function"
+    ) {
+        if (res.destroyed || res.writableEnded) {
+            return;
+        }
+
+        // Never attempt to send a second response.
+        if (res.headersSent) {
+            res.destroy?.();
+            return;
+        }
+
+        const body = JSON.stringify({
+            success: false,
+            error: `${type} proxy failed`,
+        });
+
+        try {
+            res.writeHead(502, {
+                "Content-Type": "application/json; charset=utf-8",
+                "Content-Length": Buffer.byteLength(body),
+                "Connection": "close",
+            });
+
+            res.end(body);
+        } catch (writeError) {
+            console.error(
+                `[${type} Proxy] Failed to send error response:`,
+                writeError.message
+            );
+
+            res.destroy?.();
+        }
+
+        return;
+    }
+
+    // If the response is socket-like, close it safely.
+    if (typeof res.destroy === "function") {
+        res.destroy();
+    }
+}
+
 /* =========================================
    HEALTH CHECKS
 ========================================= */
@@ -41,22 +98,16 @@ function getProxy(sandboxId) {
 
         const proxy = createProxyMiddleware({
             target,
-            changeOrigin: true,
-            ws: true,
+            changeOrigin: false,
 
             on: {
                 error(error, req, res) {
-                    console.error(
-                        `[Preview Proxy] ${sandboxId}:`,
-                        error.message
+                    handleProxyError(
+                        "Preview",
+                        sandboxId,
+                        error,
+                        res
                     );
-
-                    if (res && !res.headersSent) {
-                        res.status(502).json({
-                            success: false,
-                            error: "Preview proxy failed",
-                        });
-                    }
                 },
             },
         });
@@ -78,21 +129,15 @@ function getAgentProxy(sandboxId) {
         const proxy = createProxyMiddleware({
             target,
             changeOrigin: true,
-            ws: true,
 
             on: {
                 error(error, req, res) {
-                    console.error(
-                        `[Agent Proxy] ${sandboxId}:`,
-                        error.message
+                    handleProxyError(
+                        "Agent",
+                        sandboxId,
+                        error,
+                        res
                     );
-
-                    if (res && !res.headersSent) {
-                        res.status(502).json({
-                            success: false,
-                            error: "Agent proxy failed",
-                        });
-                    }
                 },
             },
         });

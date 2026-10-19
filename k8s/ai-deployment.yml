@@ -30,6 +30,9 @@ spec:
             secretKeyRef:
               name: ai-secret
               key: GEMINI_API_KEY
+
+        - name: AGENT_BASE_URL
+          value: "http://router-service"
         livenessProbe:
           httpGet:
             path: /api/ai/healthz

@@ -18,6 +18,12 @@ build:
     context: sandbox/agent
     docker:
       dockerfile: dockerfile
+    hooks:
+      after:
+        - command: ["cmd.exe", "/C", "docker tag %SKAFFOLD_IMAGE% agent:socketio-v1"]
+          os: [windows]
+        - command: ["sh", "-c", "docker tag \"$SKAFFOLD_IMAGE\" agent:socketio-v1"]
+          os: [darwin, linux]
 
   - image: router
     context: sandbox/router
@@ -33,6 +39,12 @@ build:
     context: sandbox/template
     docker:
       dockerfile: dockerfile
+    hooks:
+      after:
+        - command: ["cmd.exe", "/C", "docker tag %SKAFFOLD_IMAGE% template:latest"]
+          os: [windows]
+        - command: ["sh", "-c", "docker tag \"$SKAFFOLD_IMAGE\" template:latest"]
+          os: [darwin, linux]
 
 manifests:
   rawYaml:

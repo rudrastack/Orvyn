@@ -37,8 +37,7 @@ app.get("/", (req, res) => {
     });
 });
 
-const shell = process.env.shell || 'bash'
-
+const shell = process.platform === 'win32' ? 'powershell.exe' : 'bash';
 // Spawn the pty process
 const ptyProcess = pty.spawn(shell, [], {
     name: 'xterm-color',
