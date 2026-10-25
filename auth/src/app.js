@@ -1,17 +1,20 @@
 import express from 'express';
 import morgan from 'morgan';
-import cookieParser from 'cookie-parser';
+import cookies from 'cookie-parser';
 import "dotenv/config";
 import jwt from 'jsonwebtoken';
 import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 
+import authRoutes from './routes/auth.routes.js';
+
 const app = express();
 
 app.use(morgan('dev'));
 app.use(express.json());
-app.use(cookieParser());
+app.use(cookies());
 app.use(passport.initialize());
+
 
 passport.use(
     new GoogleStrategy(
@@ -25,3 +28,6 @@ passport.use(
         }
     )
 );
+
+app.use('/api/auth', authRoutes);
+export default app;
