@@ -21,7 +21,8 @@ passport.use(
         {
             clientID: process.env.GOOGLE_CLIENT_ID,
             clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-            callbackURL: '/auth/google/callback',
+            callbackURL: process.env.GOOGLE_CALLBACK_URL ||
+                'http://localhost:5173/api/auth/google/callback',
         },
         (accessToken, refreshToken, profile, done) => {
             return done(null, profile);
@@ -29,5 +30,19 @@ passport.use(
     )
 );
 
+app.get("/_status/healthz", (req, res) => {
+    res.status(200).json({
+        status: "ok",
+    });
+});
+
+app.get("/_status/readyz", (req, res) => {
+    res.status(200).json({
+        status: "ready",
+    });
+});
+
 app.use('/api/auth', authRoutes);
+
+
 export default app;

@@ -6,7 +6,7 @@ const router = Router();
 
 router.get("/google", passport.authenticate ('google', { scope: ['email', 'profile'] }));
 
-router.get('google/callback', passport.authenticate('google'), async (req, res) => {
+router.get('/google/callback', passport.authenticate('google'), async (req, res) => {
 
     try{
         const {id, displayName, emails, photos} = req.user;

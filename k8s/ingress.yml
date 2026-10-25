@@ -24,7 +24,7 @@ spec:
       http:
         paths:
           # Sandbox API
-          - path: /api/sandbox
+          - path: "/api/sandbox"
             pathType: Prefix
             backend:
               service:
@@ -33,7 +33,7 @@ spec:
                   number: 80
 
           # AI orchestration API
-          - path: /api/ai
+          - path: "/api/ai"
             pathType: Prefix
             backend:
               service:
@@ -41,8 +41,17 @@ spec:
                 port:
                   number: 80
 
+          # Authentication API
+          - path: "/api/auth"
+            pathType: Prefix
+            backend:
+              service:
+                name: auth-service
+                port:
+                  number: 80
+
           # Socket.IO
-          - path: /socket.io
+          - path: "/socket.io"
             pathType: ImplementationSpecific
             backend:
               service:
