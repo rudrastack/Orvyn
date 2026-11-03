@@ -5,3 +5,9 @@ dist/
 /agent-build.json
 /ai-build.json
 /router-build.json
+k8s/secrets.yml
+k8s/.secrets/
+
+# Local Kubernetes credentials
+/k8s/secrets/
+/k8s/secrets.yml

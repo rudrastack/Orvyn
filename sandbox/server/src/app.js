@@ -3,6 +3,7 @@ import morgan from "morgan";
 import dotenv from "dotenv";
 import { createService } from "./kubernetes/service.js";
 import { createPod } from "./kubernetes/pod.js";
+import { createSandboxKey } from "./config/redis.js";
 import { v7 as uuid } from "uuid";
 
 dotenv.config();
@@ -24,7 +25,8 @@ app.post("/api/sandbox/start", async (req, res) => {
 
         await Promise.all([
             createPod(sandboxId),
-            createService(sandboxId)
+            createService(sandboxId),
+            createSandboxKey(sandboxId)
         ]);
 
         res.status(201).json({
