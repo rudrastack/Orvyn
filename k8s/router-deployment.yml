@@ -1,5 +1,6 @@
 apiVersion: apps/v1
 kind: Deployment
+
 metadata:
   name: router-deployment
   labels:
@@ -19,17 +20,28 @@ spec:
 
     spec:
       containers:
-        - image: router
-          name: router-server
+        - name: router-server
+          image: router
           imagePullPolicy: IfNotPresent
 
           resources:
             requests:
               cpu: "250m"
-              memory: "250M"
+              memory: "250Mi"
             limits:
               cpu: "500m"
-              memory: "500M"
+              memory: "500Mi"
+
+          env:
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: database
+                  key: REDIS_URL
+
+          ports:
+            - containerPort: 3000
+              name: main-router
 
           livenessProbe:
             httpGet:
@@ -44,7 +56,3 @@ spec:
               port: 3000
             initialDelaySeconds: 30
             timeoutSeconds: 10
-
-          ports:
-            - containerPort: 3000
-              name: main-router

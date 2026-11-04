@@ -1,5 +1,7 @@
 import 'dotenv/config';
 import Redis from 'ioredis';
+import { deletePod } from '../kubernetes/pod.js';
+import { deleteService } from '../kubernetes/service.js';
 
 const redisUrl = process.env.REDIS_URL;
 
@@ -33,6 +35,11 @@ subscriber.subscribe('__keyevent@0__:expired');
 
 subscriber.on('message', async (channel, key) => {
     console.log(`Key expired: ${key}`);
+
+    const sandboxId = key.split(':')[1];
+
+    await deletePod(sandboxId);
+    await deleteService(sandboxId);
 });
 
 export default { subscriber };

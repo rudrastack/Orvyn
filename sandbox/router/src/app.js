@@ -1,6 +1,7 @@
 import express from "express";
 import morgan from "morgan";
 import { createProxyMiddleware } from "http-proxy-middleware";
+import { refreshTTL } from "./config/redis.js";
 
 const app = express();
 
@@ -63,9 +64,7 @@ function handleProxyError(type, sandboxId, error, res) {
     }
 }
 
-/* =========================================
-   HEALTH CHECKS
-========================================= */
+/* HEALTH CHECKS */
 
 app.get("/api/status/healthz", (req, res) => {
     res.status(200).json({
@@ -81,16 +80,16 @@ app.get("/api/status/readyz", (req, res) => {
     });
 });
 
-/* =========================================
+/* 
    DYNAMIC PROXY CACHES
-========================================= */
+ */
 
 const proxies = new Map();
 const agentProxies = new Map();
 
-/* =========================================
+/* 
    PREVIEW HTTP PROXY
-========================================= */
+ */
 
 function getProxy(sandboxId) {
     if (!proxies.has(sandboxId)) {
@@ -118,9 +117,9 @@ function getProxy(sandboxId) {
     return proxies.get(sandboxId);
 }
 
-/* =========================================
+/* 
    AGENT HTTP PROXY
-========================================= */
+ */
 
 function getAgentProxy(sandboxId) {
     if (!agentProxies.has(sandboxId)) {
@@ -148,9 +147,9 @@ function getAgentProxy(sandboxId) {
     return agentProxies.get(sandboxId);
 }
 
-/* =========================================
+/* 
    SANDBOX ID VALIDATION
-========================================= */
+ */
 
 function isValidSandboxId(sandboxId) {
     return (
@@ -159,9 +158,9 @@ function isValidSandboxId(sandboxId) {
     );
 }
 
-/* =========================================
+/* 
    HOSTNAME ROUTING
-========================================= */
+ */
 
 function getSandboxRoute(hostHeader) {
     const hostname = (hostHeader || "")
@@ -182,16 +181,16 @@ function getSandboxRoute(hostHeader) {
     };
 }
 
-/* =========================================
+/* 
    WEBSOCKET UPGRADE HANDLER
 
    Supports:
    1. <sandboxId>.preview.localhost
    2. <sandboxId>.agent.localhost
    3. localhost/socket.io/?sandboxId=<id>
-========================================= */
+ */
 
-export function handleUpgrade(req, socket, head) {
+export async function handleUpgrade(req, socket, head) {
     const requestUrl = new URL(
         req.url || "/",
         "http://localhost"
@@ -220,7 +219,17 @@ export function handleUpgrade(req, socket, head) {
             `[WebSocket] Socket.IO connection for sandbox ${sandboxId}`
         );
 
+        try {
+            await refreshTTL(sandboxId);
+        } catch (error) {
+            console.error(
+                `[WebSocket TTL] ${sandboxId}:`,
+                error.message
+            );
+        }
+
         proxy = getAgentProxy(sandboxId);
+
     } else {
         // Preserve existing hostname-based routing.
         const route = getSandboxRoute(req.headers.host);
@@ -259,16 +268,16 @@ export function handleUpgrade(req, socket, head) {
     }
 }
 
-/* =========================================
+/* 
    DYNAMIC HTTP ROUTING
-========================================= */
+ */
 
-app.use((req, res, next) => {
+app.use(async (req, res, next) => {
     const isSocketIoPath =
         req.path === "/socket.io" ||
         req.path.startsWith("/socket.io/");
 
-    // Socket.IO HTTP polling and handshake requests.
+    // Socket.IO polling is NOT user activity.
     if (isSocketIoPath) {
         const sandboxId = req.query.sandboxId;
 
@@ -279,10 +288,10 @@ app.use((req, res, next) => {
             });
         }
 
+        // Do not refresh TTL for polling/heartbeat requests.
         return getAgentProxy(sandboxId)(req, res, next);
     }
 
-    // Existing hostname-based HTTP routing.
     const route = getSandboxRoute(req.headers.host);
 
     if (!route) {
@@ -294,18 +303,47 @@ app.use((req, res, next) => {
 
     const { sandboxId, type } = route;
 
+    // Refresh TTL only for actual Agent HTTP requests.
     if (type === "agent") {
+        try {
+            await refreshTTL(sandboxId);
+        } catch (error) {
+            console.error("[Redis TTL]", error.message);
+        }
+
         return getAgentProxy(sandboxId)(req, res, next);
     }
-
+    
+    // Refresh TTL only for actual Preview HTTP requests.
     if (type === "preview") {
+
+        // Refresh TTL when the user opens or reloads Preview.
+        if (isPreviewNavigation(req)) {
+            try {
+                await refreshTTL(sandboxId);
+                console.log(`[Sandbox Activity] Preview refreshed: ${sandboxId}`);
+            } catch (error) {
+                console.error(`[Preview TTL] ${sandboxId}:`, error.message);
+            }
+        }
+
         return getProxy(sandboxId)(req, res, next);
     }
-
     return res.status(404).json({
         success: false,
         message: "Invalid sandbox route",
     });
 });
+
+// Preview navigation requests must not refresh TTL.
+function isPreviewNavigation(req) {
+    const accept = req.headers.accept || "";
+
+    return (
+        req.method === "GET" &&
+        req.headers["sec-fetch-mode"] === "navigate" &&
+        accept.includes("text/html")
+    );
+}
 
 export default app;
