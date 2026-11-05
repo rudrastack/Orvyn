@@ -1,6 +1,7 @@
 import { Router } from "express";
 import passport from "passport";
 import User from "../models/user.model.js";
+import {sendAuthNotification} from "../config/mq.js";
 
 const router = Router();
 
@@ -11,6 +12,14 @@ router.get('/google/callback', passport.authenticate('google', { failureRedirect
     try{
         const {id, displayName, emails, photos} = req.user;
         let user = await User.findOne({googleId: id});
+
+        await sendAuthNotification({
+            userId: user._id ,
+            action: 'google_login',
+            email: emails[0].value,
+            timestamp: new Date(),
+
+        });
 
         if(!user){
             user = await User.create({
