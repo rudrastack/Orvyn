@@ -1,3 +1,4 @@
+import "dotenv/config";
 import amqplib from 'amqplib';
 
 const QUEUE = 'auth_notification_queue';
