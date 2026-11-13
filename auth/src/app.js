@@ -32,11 +32,10 @@ passport.use(
 
                 if (!email) {
                     return done(
-                        new Error('Google account did not provide an email')
+                        new Error("Google account did not provide an email")
                     );
                 }
 
-                // Check whether this user already exists.
                 let user = await User.findOne({
                     $or: [
                         { googleId: profile.id },
@@ -44,24 +43,30 @@ passport.use(
                     ],
                 });
 
-                // Create a new user if one does not exist.
                 if (!user) {
                     user = await User.create({
                         googleId: profile.id,
                         name: profile.displayName,
-                        email: email,
-                        picture: profile.photos?.[0]?.value || '',
+                        email,
+                        avatar: profile.photos?.[0]?.value || "",
                     });
 
-                    console.log('New Google user saved:', user.email);
+                    console.log("New Google user saved:", user.email);
+
                 } else {
-                    console.log('Existing Google user found:', user.email);
+                    // Link Google ID if this account doesn't have one.
+                    if (!user.googleId) {
+                        user.googleId = profile.id;
+                        await user.save();
+                    }
+
+                    console.log("Existing Google user found:", user.email);
                 }
 
-                // Pass the MongoDB user document to Passport.
                 return done(null, user);
+
             } catch (error) {
-                console.error('Google authentication error:', error);
+                console.error("Google authentication error:", error);
                 return done(error);
             }
         }

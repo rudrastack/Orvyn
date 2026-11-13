@@ -1,6 +1,7 @@
 import express from "express";
 import morgan from "morgan";
-import  sendEmail from "./email.js";
+import emailService from "./email.js";
+const { sendEmail } = emailService;
 import channel from "./mq.js";
 
 const app = express();
