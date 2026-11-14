@@ -1,0 +1,71 @@
+import { Router } from 'express';
+import { createService } from "../kubernetes/service.js";
+import { createPod } from "../kubernetes/pod.js";
+import { createSandboxKey } from "../config/redis.js";
+import { v7 as uuid } from "uuid";
+import { authMiddleware } from '../middlewares/auth.middleware.js';
+import Project from '../models/project.model.js';
+
+const router = Router();
+
+router.post("/project", authMiddleware, async (req, res) => {
+    const { title } = req.body;
+
+    const newProject = new Project({
+        user: req.user.id,
+        title
+    });
+
+    await newProject.save();
+
+    res.status(201).json({
+        message: "Project created successfully",
+        projectId: newProject._id
+    });
+});
+
+router.post("/start", authMiddleware, async (req, res) => {
+    try {
+
+        const projectId = req.user.projectId; // Assuming the token contains a projectId
+
+        const project = await Project.findOne({ _id: projectId, user: req.user.id });
+
+        if (!project) {
+            return res.status(404).json({ message: "Project not found" });
+        }
+
+        const sandboxId = uuid();
+
+        await Promise.all([
+            createPod(sandboxId),
+            createService(sandboxId),
+            createSandboxKey(sandboxId)
+        ]);
+
+        res.status(201).json({
+            message: "sandbox environment created successfully",
+            sandboxId,
+            previewUrl: `http://${sandboxId}.preview.localhost`,
+            agentUrl: `http://${sandboxId}.agent.localhost`
+        });
+    } catch (error) {
+        console.error("Sandbox creation failed:", error);
+
+        res.status(500).json({
+            message: "Failed to create sandbox",
+            error: error.message
+        });
+    }
+});
+
+router.get("/projects", authMiddleware, async (req, res) => {
+    const projects = await Project.find({ user: req.user.id });
+    
+    return res.status(200).json({
+        message: "Projects retrieved successfully",
+        projects
+    });
+});
+
+export default router;

@@ -1,18 +1,12 @@
 import { Router } from "express";
 import passport from "passport";
 import jwt from "jsonwebtoken";
-
 import { sendAuthNotification } from "../config/mq.js";
 
 const router = Router();
 
 // Start Google OAuth
-router.get(
-    "/google",
-    passport.authenticate("google", {
-        scope: ["profile", "email"],
-    })
-);
+router.get("/google",passport.authenticate("google", {scope: ["profile", "email"],}));
 
 // Google OAuth callback
 router.get(
@@ -44,10 +38,7 @@ router.get(
 
             // Set authentication cookie
             res.cookie("token", token, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === "production",
-                sameSite: "lax",
-                maxAge: 60 * 60 * 1000,
+                httpOnly: true
             });
 
             // Send notification without blocking login
@@ -64,7 +55,7 @@ router.get(
             });
 
             // Redirect to frontend
-            return res.redirect("/");
+            return res.redirect("http://localhost:5173");
 
         } catch (error) {
             console.error(

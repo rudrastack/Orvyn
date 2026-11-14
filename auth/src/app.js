@@ -6,10 +6,17 @@ import jwt from 'jsonwebtoken';
 import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import User from './models/user.model.js';
+import cors from 'cors';
 
 import authRoutes from './routes/auth.routes.js';
 
 const app = express();
+app.use(cors(
+    {
+        origin: ['http://localhost:5173'],
+        credentials: true,
+    }
+));
 
 app.use(morgan('dev'));
 app.use(express.json());
