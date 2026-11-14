@@ -2,11 +2,13 @@ import express from "express";
 import morgan from "morgan";
 import dotenv from "dotenv";
 import sandboxRoutes from "./routes/sandbox.routes.js";
+import cookieParser from "cookie-parser";
 
 
 dotenv.config();
 
 const app = express();
+app.use(cookieParser());
 
 app.use(morgan("dev"));
 app.use(express.json());

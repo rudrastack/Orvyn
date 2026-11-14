@@ -55,7 +55,7 @@ spec:
                 name: jwt
                 key: JWT_SECRET
                 
-        - name: MONGO_URI
+        - name: SANDBOX
           valueFrom:
               secretKeyRef:
                 name: database
