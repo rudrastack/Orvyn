@@ -9,3 +9,7 @@ const s3Client = new S3Client({
     secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
   },
 });
+
+const projectId = process.env.PROJECT_ID;
+const bucketName = "orvyn-bucket";
+const localDirectory = '/workspace';
