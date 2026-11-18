@@ -88,10 +88,10 @@ export async function createPod(sandboxId, projectId) {
 
                 },
                 {
-                    image: SYNC_AGENT_IMAGE,
+                    image: 'sync-agent',
                     imagePullPolicy: "IfNotPresent",
                     name: "sync-agent-container",
-                    ports: [{ containerPort: 3000, name: "http" }],
+                    ports: [{ containerPort: 4000, name: "http" }],
                     resources: {
                         limits: {
                             cpu: "500m",

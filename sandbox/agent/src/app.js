@@ -5,11 +5,22 @@ import path from "path";
 import cors from "cors"
 import http from "http"
 import fs from "fs";
-import os from "os"
 import * as pty from "node-pty";
 
 
-const WORKING_DIR = "/workspace";
+
+
+// Use '/workspace' on Linux/Docker, or a local './workspace' folder on Windows
+const WORKING_DIR = process.platform === "win32" 
+    ? path.join(process.cwd(), "workspace") 
+    : "/workspace";
+
+// Create the workspace folder automatically if it doesn't exist
+if (!fs.existsSync(WORKING_DIR)) {
+    fs.mkdirSync(WORKING_DIR, { recursive: true });
+}
+
+// const WORKING_DIR = "/workspace";
 const app = express();
 const httpServer = http.createServer(app)
 
@@ -43,7 +54,7 @@ const ptyProcess = pty.spawn(shell, [], {
     name: 'xterm-color',
     cols: 80,
     rows: 30,
-    cwd: '/workspace',
+    cwd: WORKING_DIR,
     env: process.env    
 })
 
@@ -75,6 +86,8 @@ io.on("connection", (socket) => {
         );
     });
 });
+
+
 /**
  * @route GET /list-files
  * @description Lists all files in the working directory and its subdirectories. Returns a JSON object with the file paths relative to the working directory. exclude directories like node_modules, .git,dist, etc.
@@ -122,6 +135,7 @@ app.get("/list-files", async (req, res) => {
     }
 
 });
+
 
 /**
  * @route GET /read-files

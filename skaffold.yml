@@ -62,6 +62,11 @@ build:
         - command: ["sh", "-c", "docker tag \"$SKAFFOLD_IMAGE\" template:latest"]
           os: [darwin, linux]
 
+  - image: sync-agent
+    context: sandbox/sync-agent
+    docker:
+      dockerfile: dockerfile
+
 manifests:
   rawYaml:
     - k8s/ai-deployment.yml

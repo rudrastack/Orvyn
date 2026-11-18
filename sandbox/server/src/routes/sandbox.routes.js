@@ -20,7 +20,9 @@ router.post("/project", authMiddleware, async (req, res) => {
 
     res.status(201).json({
         message: "Project created successfully",
-        projectId: newProject._id
+        project: newProject
+
+        
     });
 });
 
