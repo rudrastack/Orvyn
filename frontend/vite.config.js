@@ -23,11 +23,11 @@ export default defineConfig({
         timeout: 60000,
         proxyTimeout: 60000,
       },
-      '/api/auth': {
-        target: 'http://127.0.0.1:3000',
-        changeOrigin: true,
-        secure: false,
-      },
+      // '/api/auth': {
+      //   target: 'http://127.0.0.1:3000',
+      //   changeOrigin: true,
+      //   secure: false,
+      // },
     }
   }
 })

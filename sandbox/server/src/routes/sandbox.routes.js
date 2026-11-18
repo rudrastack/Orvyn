@@ -10,7 +10,7 @@ const router = Router();
 
 router.post("/project", authMiddleware, async (req, res) => {
     const { title } = req.body;
-
+    console.log("Creating project for user:", req.user.id, "with title:", title);
     const newProject = new Project({
         user: req.user.id,
         title
@@ -21,7 +21,6 @@ router.post("/project", authMiddleware, async (req, res) => {
     res.status(201).json({
         message: "Project created successfully",
         project: newProject
-
         
     });
 });
@@ -40,7 +39,7 @@ router.post("/start", authMiddleware, async (req, res) => {
         const sandboxId = uuid();
 
         await Promise.all([
-            createPod(sandboxId),
+            createPod(sandboxId, projectId),
             createService(sandboxId),
             createSandboxKey(sandboxId)
         ]);
