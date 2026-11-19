@@ -25,15 +25,26 @@ router.post("/project", authMiddleware, async (req, res) => {
     });
 });
 
+
 router.post("/start", authMiddleware, async (req, res) => {
     try {
+        const { projectId } = req.body;
 
-        const projectId = req.user.projectId; // Assuming the token contains a projectId
+        if (!projectId) {
+            return res.status(400).json({
+                message: "Project ID is required"
+            });
+        }
 
-        const project = await Project.findOne({ _id: projectId, user: req.user.id });
+        const project = await Project.findOne({
+            _id: projectId,
+            user: req.user.id
+        });
 
         if (!project) {
-            return res.status(404).json({ message: "Project not found" });
+            return res.status(404).json({
+                message: "Project not found"
+            });
         }
 
         const sandboxId = uuid();
@@ -44,21 +55,24 @@ router.post("/start", authMiddleware, async (req, res) => {
             createSandboxKey(sandboxId)
         ]);
 
-        res.status(201).json({
-            message: "sandbox environment created successfully",
+        return res.status(201).json({
+            message: "Sandbox environment created successfully",
             sandboxId,
+            projectId: project._id,
             previewUrl: `http://${sandboxId}.preview.localhost`,
             agentUrl: `http://${sandboxId}.agent.localhost`
         });
+
     } catch (error) {
         console.error("Sandbox creation failed:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             message: "Failed to create sandbox",
             error: error.message
         });
     }
 });
+
 
 router.get("/projects", authMiddleware, async (req, res) => {
     const projects = await Project.find({ user: req.user.id });

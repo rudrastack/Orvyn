@@ -125,16 +125,23 @@ agentRouter.post("/invoke", async (req, res) => {
         }
 
         const status =
-            Number(error.status) === 429 ? 429 : 500;
+            Number(error.status) === 429 ? 429 : (Number(error.status) === 503 ? 503 : 500);
+
+        let userFriendlyMsg = error.message || "Agent execution failed.";
+        const errStr = String(error.message || "");
+        if (status === 503 || errStr.includes("503") || errStr.includes("high demand") || errStr.includes("Service Unavailable")) {
+            userFriendlyMsg = "The AI service is temporarily experiencing high demand (503 Service Unavailable). Please retry in a moment.";
+        } else if (status === 429 || errStr.includes("429") || errStr.includes("quota")) {
+            userFriendlyMsg = "Gemini API quota exhausted or rate limit reached. Please wait a moment and try again.";
+        } else if (errStr.includes("https://generativelanguage.googleapis.com")) {
+            userFriendlyMsg = errStr.replace(/Error fetching from https?:\/\/[^\s:]+:\s*/i, "").trim();
+        }
 
         const errorData = {
             success: false,
             filesUpdated: false,
             error: error.name || "AgentError",
-            message:
-                status === 429
-                    ? "Gemini API quota exhausted. Check your API quota."
-                    : error.message || "Agent execution failed.",
+            message: userFriendlyMsg,
         };
 
         // If the stream has not started, return a normal JSON error.

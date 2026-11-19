@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { 
   addUserMessage, 
@@ -10,11 +10,10 @@ import {
 } from '../store/slices/chatSlice';
 import { 
   setWorkspace, 
-  setWorkspaceStatus, 
-  setWorkspaceError 
+  setWorkspaceStatus
 } from '../store/slices/workspaceSlice';
 import { fetchFiles } from '../store/slices/filesSlice';
-import { createSandbox, invokeAgentStream } from '../services/api';
+import { createSandbox, invokeAgentStream, formatAiErrorMessage } from '../services/api';
 import { connectTerminalSocket, isTerminalConnected } from '../services/socket';
 import { 
   appendTerminalOutput, 
@@ -31,8 +30,11 @@ import {
   Layers, 
   Layout, 
   Palette, 
-  ShoppingBag 
+  ShoppingBag,
+  X,
+  RefreshCw
 } from 'lucide-react';
+import { setAiPanelOpen } from '../store/slices/uiSlice';
 
 const SUGGESTIONS = [
   { label: 'Build a modern portfolio', icon: Layout, prompt: 'Build a modern responsive portfolio website with project gallery, skills showcase, and contact section.' },
@@ -47,6 +49,7 @@ export default function ChatPanel() {
   const aiStatus = useSelector((state) => state.chat.aiStatus);
   const currentProgress = useSelector((state) => state.chat.currentProgress);
   const sandboxId = useSelector((state) => state.workspace.sandboxId);
+  const projectId = useSelector((state) => state.workspace.projectId);
   const agentUrl = useSelector((state) => state.workspace.agentUrl);
 
   const [input, setInput] = useState('');
@@ -66,7 +69,6 @@ export default function ChatPanel() {
   const handleScroll = () => {
     if (!scrollContainerRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = scrollContainerRef.current;
-    // If user is within 60px of the bottom, enable auto-scroll, otherwise preserve user's position
     const isNearBottom = scrollHeight - scrollTop - clientHeight < 60;
     setIsAutoScrollEnabled(isNearBottom);
   };
@@ -79,7 +81,7 @@ export default function ChatPanel() {
     }
   };
 
-  const setupSandboxSocket = (id) => {
+  const setupSandboxSocket = useCallback((id) => {
     if (!isTerminalConnected()) {
       dispatch(setTerminalStatus('connecting'));
     }
@@ -99,17 +101,19 @@ export default function ChatPanel() {
         dispatch(setTerminalError(err));
       }
     });
-  };
+  }, [dispatch]);
 
-  const handleSubmit = async (e) => {
-    if (e) e.preventDefault();
-    const promptText = input.trim();
+  const handleSubmit = useCallback(async (e, overridePrompt) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const promptText = (typeof overridePrompt === 'string' ? overridePrompt : input).trim();
     if (!promptText || aiStatus === 'streaming' || aiStatus === 'starting-sandbox') return;
 
-    // Clear input
-    setInput('');
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
+    // Clear input if using input state
+    if (!overridePrompt) {
+      setInput('');
+      if (textareaRef.current) {
+        textareaRef.current.style.height = 'auto';
+      }
     }
 
     // 1. Add user message to Redux
@@ -117,7 +121,7 @@ export default function ChatPanel() {
 
     // 2. Prepare assistant placeholder message
     const assistantMsgId = 'msg-' + Date.now();
-    dispatch(addAssistantMessage({ id: assistantMsgId, content: '' }));
+    dispatch(addAssistantMessage({ id: assistantMsgId, content: '', userPrompt: promptText }));
 
     let activeSandboxId = sandboxId;
     let activeAgentUrl = agentUrl;
@@ -134,7 +138,7 @@ export default function ChatPanel() {
           })
         );
 
-        const sandboxData = await createSandbox();
+        const sandboxData = await createSandbox(projectId);
         activeSandboxId = sandboxData.sandboxId;
         activeAgentUrl = sandboxData.agentUrl;
 
@@ -176,7 +180,8 @@ export default function ChatPanel() {
             dispatch(
               setAiError({
                 messageId: assistantMsgId,
-                error: err.message || 'AI Agent execution failed'
+                error: formatAiErrorMessage(err.message || 'AI agent execution failed'),
+                userPrompt: promptText
               })
             );
           }
@@ -184,16 +189,22 @@ export default function ChatPanel() {
         abortControllerRef.current.signal
       );
     } catch (err) {
-      dispatch(setWorkspaceError(err.message));
+      // AI errors should NOT mark the workspace sandbox as broken
       dispatch(
         setAiError({
           messageId: assistantMsgId,
-          error: err.message || 'Failed to start sandbox or invoke AI agent'
+          error: formatAiErrorMessage(err.message || 'Failed to start sandbox or invoke AI agent'),
+          userPrompt: promptText
         })
       );
     } finally {
       abortControllerRef.current = null;
     }
+  }, [input, aiStatus, sandboxId, agentUrl, projectId, dispatch, setupSandboxSocket]);
+
+  const handleRetry = (promptToRetry) => {
+    if (!promptToRetry) return;
+    handleSubmit(null, promptToRetry);
   };
 
   const handleKeyDown = (e) => {
@@ -212,7 +223,22 @@ export default function ChatPanel() {
   const isWorking = aiStatus === 'streaming' || aiStatus === 'starting-sandbox';
 
   return (
-    <div className="w-full md:w-[380px] lg:w-[420px] h-full flex flex-col border-r border-subtle bg-surface-panel shrink-0 select-none">
+    <div className="w-full h-full flex flex-col bg-surface-panel select-none">
+      {/* Panel Header */}
+      <div className="h-10 px-3 border-b border-subtle flex items-center justify-between text-xs font-semibold text-text-primary shrink-0">
+        <div className="flex items-center gap-2">
+          <Sparkles className="w-3.5 h-3.5 text-accent-primary" />
+          <span>AI Assistant</span>
+        </div>
+        <button
+          onClick={() => dispatch(setAiPanelOpen(false))}
+          className="p-1 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+          title="Close AI Assistant"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
       {/* Messages Scroll Area */}
       <div
         ref={scrollContainerRef}
@@ -245,7 +271,7 @@ export default function ChatPanel() {
                         textareaRef.current.focus();
                       }
                     }}
-                    className="flex items-center gap-2.5 p-2.5 rounded-lg border border-subtle bg-surface-elevated hover:bg-surface-subtle transition-all text-xs group text-text-secondary hover:text-text-primary"
+                    className="flex items-center gap-2.5 p-2.5 rounded-lg border border-subtle bg-surface-elevated hover:bg-surface-subtle transition-all text-xs group text-text-secondary hover:text-text-primary cursor-pointer"
                   >
                     <Icon className="w-4 h-4 text-accent-primary shrink-0 opacity-80 group-hover:opacity-100" />
                     <span className="truncate font-medium">{item.label}</span>
@@ -265,7 +291,7 @@ export default function ChatPanel() {
                 <div
                   className={`max-w-[90%] rounded-xl px-3.5 py-2.5 ${
                     isUser
-                      ? 'bg-accent-primary text-white font-medium rounded-tr-xs'
+                      ? 'bg-accent text-white font-medium rounded-tr-xs'
                       : 'bg-surface-elevated border border-subtle text-text-primary rounded-tl-xs'
                   }`}
                 >
@@ -296,11 +322,44 @@ export default function ChatPanel() {
                     </div>
                   )}
 
-                  {/* Error state */}
+                  {/* Error state with Retry CTA */}
                   {!isUser && msg.status === 'error' && (
-                    <div className="flex items-start gap-1.5 mt-2 text-[11px] text-red-500">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                      <span>{msg.error || 'An error occurred during execution'}</span>
+                    <div className="mt-2.5 p-3 rounded-lg bg-red-950/40 border border-red-500/30 text-red-200 space-y-2 select-none animate-in fade-in">
+                      <div className="flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-xs text-red-300">
+                            AI Service Notification
+                          </p>
+                          <p className="text-[11px] text-red-200/90 leading-relaxed mt-0.5 break-words">
+                            {msg.error || 'The AI service encountered an issue processing your request.'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 flex items-center gap-2 border-t border-red-500/20">
+                        <button
+                          type="button"
+                          onClick={() => handleRetry(msg.userPrompt)}
+                          disabled={isWorking}
+                          className="px-2.5 py-1 text-xs font-semibold rounded-md bg-red-900/60 hover:bg-red-800 text-white border border-red-400/40 transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          <span>Retry Request</span>
+                        </button>
+                        {msg.userPrompt && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInput(msg.userPrompt);
+                              if (textareaRef.current) textareaRef.current.focus();
+                            }}
+                            className="px-2 py-1 text-xs rounded-md bg-surface-panel hover:bg-surface-elevated text-text-secondary hover:text-text-primary border border-subtle transition-colors cursor-pointer"
+                          >
+                            Edit Prompt
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -332,21 +391,21 @@ export default function ChatPanel() {
             className="w-full text-xs bg-surface-elevated border border-subtle rounded-xl p-3 pr-20 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent transition-all resize-none max-h-40 disabled:opacity-60"
           />
 
-          <div className="absolute right-2 bottom-2.5 flex items-center gap-1">
+          <div className="absolute right-2 bottom-3 flex items-center gap-1">
             {isWorking ? (
               <button
                 type="button"
                 onClick={handleStopStream}
-                className="p-1.5 rounded-lg bg-surface-panel hover:bg-surface-elevated text-text-secondary border border-subtle transition-colors"
-                title="Stop generation"
+                className="p-1.5 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500/20 transition-colors border border-red-500/20 cursor-pointer"
+                title="Stop streaming"
               >
-                <Square className="w-3.5 h-3.5 text-red-500 fill-red-500" />
+                <Square className="w-3.5 h-3.5 fill-current" />
               </button>
             ) : (
               <button
                 type="submit"
                 disabled={!input.trim()}
-                className="p-1.5 rounded-lg bg-accent-primary text-white hover:opacity-90 disabled:opacity-40 transition-opacity"
+                className="p-1.5 rounded-lg bg-accent text-white hover:opacity-90 transition-opacity disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed shadow-xs"
                 title="Send instruction"
               >
                 <Send className="w-3.5 h-3.5" />

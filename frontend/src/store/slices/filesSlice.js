@@ -7,6 +7,11 @@ const initialState = {
   fileTree: [],
   selectedFile: null,
   selectedFileContent: null,
+  isFileModalOpen: false, // Explicit modal viewer open state
+  openTabs: [], // array of open file paths
+  activeTab: null, // current active file path
+  fileBuffers: {}, // { [filePath]: string } (current edited text)
+  dirtyTabs: {}, // { [filePath]: boolean } (true if unsaved changes exist)
   isLoadingFiles: false,
   isLoadingContent: false,
   isUpdating: false,
@@ -55,17 +60,76 @@ export const filesSlice = createSlice({
   initialState,
   reducers: {
     selectFile: (state, action) => {
-      state.selectedFile = action.payload;
+      const filePath = action.payload;
+      state.selectedFile = filePath;
+      state.isFileModalOpen = true;
+    },
+    openFileModal: (state, action) => {
+      const filePath = action.payload;
+      state.selectedFile = filePath;
+      state.isFileModalOpen = true;
+    },
+    closeFileModal: (state) => {
+      state.selectedFile = null;
+      state.isFileModalOpen = false;
+    },
+    openTab: (state, action) => {
+      const filePath = action.payload;
+      if (!filePath) return;
+      if (!state.openTabs.includes(filePath)) {
+        state.openTabs.push(filePath);
+      }
+      state.activeTab = filePath;
+    },
+    closeTab: (state, action) => {
+      const filePath = action.payload;
+      const index = state.openTabs.indexOf(filePath);
+      if (index === -1) return;
+
+      state.openTabs = state.openTabs.filter((t) => t !== filePath);
+      delete state.dirtyTabs[filePath];
+      delete state.fileBuffers[filePath];
+
+      if (state.activeTab === filePath) {
+        if (state.openTabs.length > 0) {
+          const nextIndex = Math.min(index, state.openTabs.length - 1);
+          state.activeTab = state.openTabs[nextIndex];
+        } else {
+          state.activeTab = null;
+        }
+      }
+    },
+    setActiveTab: (state, action) => {
+      const filePath = action.payload;
+      state.activeTab = filePath;
+      if (filePath && !state.openTabs.includes(filePath)) {
+        state.openTabs.push(filePath);
+      }
+    },
+    updateFileBuffer: (state, action) => {
+      const { filePath, content } = action.payload;
+      state.fileBuffers[filePath] = content;
+      state.dirtyTabs[filePath] = true;
+    },
+    discardFileChanges: (state, action) => {
+      const filePath = action.payload;
+      delete state.dirtyTabs[filePath];
+      delete state.fileBuffers[filePath];
     },
     clearSelectedFile: (state) => {
       state.selectedFile = null;
-      state.selectedFileContent = null;
+      state.isFileModalOpen = false;
     },
     clearFiles: (state) => {
       state.files = [];
       state.fileTree = [];
       state.selectedFile = null;
       state.selectedFileContent = null;
+      state.isFileModalOpen = false;
+      state.openTabs = [];
+      state.activeTab = null;
+      state.fileBuffers = {};
+      state.dirtyTabs = {};
       state.error = null;
     }
   },
@@ -86,26 +150,41 @@ export const filesSlice = createSlice({
         state.isLoadingFiles = false;
         state.error = action.payload || 'Failed to list files';
       })
+
       // fetchFileContent
       .addCase(fetchFileContent.pending, (state) => {
         state.isLoadingContent = true;
       })
       .addCase(fetchFileContent.fulfilled, (state, action) => {
         state.isLoadingContent = false;
-        state.selectedFile = action.payload.filePath;
-        state.selectedFileContent = action.payload.content;
+        const { filePath, content } = action.payload;
+        state.selectedFileContent = content;
+        if (!state.openTabs.includes(filePath)) {
+          state.openTabs.push(filePath);
+        }
+        state.fileBuffers[filePath] = content;
+        state.dirtyTabs[filePath] = false;
       })
       .addCase(fetchFileContent.rejected, (state, action) => {
         state.isLoadingContent = false;
-        state.selectedFileContent = `// Error loading file: ${action.payload?.error || 'Unable to read file'}`;
+        const filePath = action.payload?.filePath;
+        const errorMsg = `// Error loading file: ${action.payload?.error || 'Unable to read file'}`;
+        state.selectedFileContent = errorMsg;
+        if (filePath) {
+          state.fileBuffers[filePath] = errorMsg;
+        }
       })
+
       // saveFileContent
       .addCase(saveFileContent.pending, (state) => {
         state.isUpdating = true;
       })
       .addCase(saveFileContent.fulfilled, (state, action) => {
         state.isUpdating = false;
-        state.selectedFileContent = action.payload.content;
+        const { filePath, content } = action.payload;
+        state.selectedFileContent = content;
+        state.fileBuffers[filePath] = content;
+        state.dirtyTabs[filePath] = false;
       })
       .addCase(saveFileContent.rejected, (state, action) => {
         state.isUpdating = false;
@@ -114,6 +193,17 @@ export const filesSlice = createSlice({
   }
 });
 
-export const { selectFile, clearSelectedFile, clearFiles } = filesSlice.actions;
+export const {
+  selectFile,
+  openFileModal,
+  closeFileModal,
+  openTab,
+  closeTab,
+  setActiveTab,
+  updateFileBuffer,
+  discardFileChanges,
+  clearSelectedFile,
+  clearFiles
+} = filesSlice.actions;
 
 export default filesSlice.reducer;

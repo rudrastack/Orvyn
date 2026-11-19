@@ -1,7 +1,9 @@
 /**
  * API Service for Orvyn Backend
  * Integrates:
- * - Sandbox creation: POST /api/sandbox/start
+ * - Project creation: POST /api/sandbox/project
+ * - Sandbox startup: POST /api/sandbox/start
+ * - Recent projects listing: GET /api/sandbox/projects
  * - AI Agent Streaming: POST /api/ai/agent/invoke
  * - Project file listing: GET ${agentUrl}/list-files
  * - Project file reading: GET ${agentUrl}/read-files?files=${path}
@@ -14,27 +16,101 @@ function normalizeUrl(baseUrl) {
 }
 
 /**
- * Creates a new sandbox environment.
- * @returns {Promise<{ sandboxId: string, previewUrl: string, agentUrl: string, message: string }>}
+ * Builds request headers with authentication token if available.
+ * Also configures JSON accept headers.
  */
-export async function createSandbox() {
-  const response = await fetch('/api/sandbox/start', {
-    method: 'POST',
-    headers: {
-      'Accept': 'application/json'
+function getAuthHeaders(customHeaders = {}) {
+  const headers = {
+    'Accept': 'application/json',
+    ...customHeaders
+  };
+
+  try {
+    const token =
+      localStorage.getItem('token') ||
+      localStorage.getItem('auth_token') ||
+      localStorage.getItem('orvyn_token');
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
     }
+  } catch {
+    // localStorage might not be accessible
+  }
+
+  return headers;
+}
+
+/**
+ * Helper to extract error message from API response
+ */
+async function extractErrorMessage(response, defaultMsg) {
+  let errorDetail = `HTTP ${response.status} ${response.statusText}`;
+  try {
+    const data = await response.json();
+    if (data.message) errorDetail = data.message;
+    else if (data.error) errorDetail = data.error;
+  } catch {
+    // Non-JSON response
+  }
+  return `${defaultMsg}: ${errorDetail}`;
+}
+
+/**
+ * API 1: Creates a new project in MongoDB.
+ * @param {string} title
+ * @returns {Promise<{ message: string, project: { _id: string, title: string, user: string, __v: number } }>}
+ */
+export async function createProject(title) {
+  const trimmedTitle = typeof title === 'string' ? title.trim() : '';
+  if (!trimmedTitle) {
+    throw new Error('Project name cannot be empty');
+  }
+
+  const response = await fetch('/api/sandbox/project', {
+    method: 'POST',
+    headers: getAuthHeaders({
+      'Content-Type': 'application/json'
+    }),
+    credentials: 'include',
+    body: JSON.stringify({ title: trimmedTitle })
   });
 
   if (!response.ok) {
-    let errorDetail = `HTTP ${response.status} ${response.statusText}`;
-    try {
-      const errorJson = await response.json();
-      if (errorJson.message) errorDetail = errorJson.message;
-      else if (errorJson.error) errorDetail = errorJson.error;
-    } catch {
-      // response might not be JSON
-    }
-    throw new Error(`Failed to create sandbox: ${errorDetail}`);
+    throw new Error(await extractErrorMessage(response, 'Failed to create project'));
+  }
+
+  const data = await response.json();
+  if (!data || !data.project || !data.project._id) {
+    throw new Error('Invalid project response from server: missing project _id');
+  }
+
+  return {
+    message: data.message || 'Project created successfully',
+    project: data.project
+  };
+}
+
+/**
+ * API 2: Starts a sandbox container environment for a specific project.
+ * @param {string} projectId - The MongoDB _id of the project
+ * @returns {Promise<{ sandboxId: string, projectId: string, previewUrl: string, agentUrl: string, message: string }>}
+ */
+export async function startSandbox(projectId) {
+  if (!projectId || typeof projectId !== 'string') {
+    throw new Error('Project ID is required to start sandbox');
+  }
+
+  const response = await fetch('/api/sandbox/start', {
+    method: 'POST',
+    headers: getAuthHeaders({
+      'Content-Type': 'application/json'
+    }),
+    credentials: 'include',
+    body: JSON.stringify({ projectId: projectId.trim() })
+  });
+
+  if (!response.ok) {
+    throw new Error(await extractErrorMessage(response, 'Failed to start sandbox'));
   }
 
   const data = await response.json();
@@ -44,9 +120,48 @@ export async function createSandbox() {
 
   return {
     sandboxId: data.sandboxId,
+    projectId: data.projectId || projectId,
     previewUrl: data.previewUrl,
     agentUrl: data.agentUrl,
-    message: data.message || 'Sandbox created successfully'
+    message: data.message || 'Sandbox environment created successfully'
+  };
+}
+
+/**
+ * Backwards compatibility alias for startSandbox
+ */
+export async function createSandbox(projectId) {
+  if (!projectId) {
+    // Create a temporary project if no projectId supplied
+    const { project } = await createProject('Quick Project');
+    return await startSandbox(project._id);
+  }
+  return await startSandbox(projectId);
+}
+
+/**
+ * API 3: Retrieves user's recent projects.
+ * @returns {Promise<{ message: string, projects: Array<{ _id: string, title: string, user: string, __v: number, createdAt?: string }> }>}
+ */
+export async function getRecentProjects() {
+  const response = await fetch('/api/sandbox/projects', {
+    method: 'GET',
+    headers: getAuthHeaders(),
+    credentials: 'include'
+  });
+
+  if (!response.ok) {
+    throw new Error(await extractErrorMessage(response, 'Failed to retrieve projects'));
+  }
+
+  const data = await response.json();
+  if (!data || !Array.isArray(data.projects)) {
+    throw new Error('Invalid projects response structure');
+  }
+
+  return {
+    message: data.message || 'Projects retrieved successfully',
+    projects: data.projects
   };
 }
 
@@ -108,14 +223,12 @@ export async function readProjectFile(agentUrl, filePath) {
     throw new Error(`File content not found in response for "${filePath}"`);
   }
 
-  // The response is an array of objects where the key is the file path (e.g., "/src/App.jsx" or "src/App.jsx")
   const fileObj = data.files[0];
   if (typeof fileObj !== 'object' || fileObj === null) {
     throw new Error(`Invalid file object returned for "${filePath}"`);
   }
 
   // Find the matching key in the object
-  // Path could be "/src/App.jsx", "src/App.jsx", or the exact requested path
   const normalizedRequested = filePath.replace(/^\/+/, '');
   for (const [key, val] of Object.entries(fileObj)) {
     const normalizedKey = key.replace(/^\/+/, '');
@@ -165,6 +278,47 @@ export async function updateProjectFiles(agentUrl, updates) {
 }
 
 /**
+ * Sanitizes and formats raw AI backend or model error messages into clean,
+ * actionable, human-readable notifications.
+ *
+ * @param {string|Error} rawError
+ * @returns {string}
+ */
+export function formatAiErrorMessage(rawError) {
+  if (!rawError) return 'An unexpected error occurred during AI execution.';
+  const text = typeof rawError === 'string' ? rawError : (rawError.message || String(rawError));
+
+  // 503 Service Unavailable / High demand spikes
+  if (text.includes('503') || text.includes('Service Unavailable') || text.includes('high demand') || text.includes('Spikes in demand')) {
+    return 'The AI service is temporarily experiencing high traffic demand (503 Service Unavailable). Please retry in a few moments.';
+  }
+
+  // 429 Quota / Rate limit
+  if (text.includes('429') || text.includes('quota') || text.includes('ResourceExhausted')) {
+    return 'AI request limit reached (429 Rate Limit). Please wait a moment and try again.';
+  }
+
+  // 401 / 403 Authentication
+  if (text.includes('401') || text.includes('403') || text.includes('API_KEY_INVALID') || text.includes('unauthenticated')) {
+    return 'AI authentication failed. Please check your GEMINI_API_KEY configuration.';
+  }
+
+  // Connection timeout / network failure
+  if (text.includes('ECONNRESET') || text.includes('ETIMEDOUT') || text.includes('Failed to fetch') || text.includes('NetworkError')) {
+    return 'Connection to the AI service timed out. Please check your network and try again.';
+  }
+
+  // Sanitize internal Google endpoints and raw prefixes
+  const cleaned = text
+    .replace(/^AI invocation failed:\s*/i, '')
+    .replace(/\[GoogleGenerativeAI Error\]:\s*/i, '')
+    .replace(/Error fetching from https?:\/\/[^\s:]+:\s*/i, '')
+    .trim();
+
+  return cleaned || 'AI agent execution failed. Please try again.';
+}
+
+/**
  * Streams AI agent execution using ReadableStream.
  * Correctly buffers partial lines, parses SSE/JSON stream chunks,
  * and calls onProgress, onComplete, or onError callbacks.
@@ -183,10 +337,11 @@ export async function invokeAgentStream(message, projectId, { onProgress, onComp
   try {
     const response = await fetch('/api/ai/agent/invoke', {
       method: 'POST',
-      headers: {
+      headers: getAuthHeaders({
         'Content-Type': 'application/json',
         'Accept': 'text/event-stream, application/json, text/plain, */*'
-      },
+      }),
+      credentials: 'include',
       body: JSON.stringify({
         message,
         projectId
@@ -203,7 +358,7 @@ export async function invokeAgentStream(message, projectId, { onProgress, onComp
       } catch {
         // Not JSON
       }
-      throw new Error(`AI invocation failed: ${errorText}`);
+      throw new Error(formatAiErrorMessage(errorText));
     }
 
     if (!response.body) {
@@ -221,14 +376,12 @@ export async function invokeAgentStream(message, projectId, { onProgress, onComp
 
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
-      // Keep the last partial line in buffer
       buffer = lines.pop() || '';
 
       for (const line of lines) {
         const trimmed = line.trim();
         if (!trimmed) continue;
 
-        // Handle SSE "data: ..." format
         let payload = trimmed;
         if (payload.startsWith('data:')) {
           payload = payload.slice(5).trim();
@@ -242,7 +395,8 @@ export async function invokeAgentStream(message, projectId, { onProgress, onComp
           const parsed = JSON.parse(payload);
           
           if (parsed.success === false || parsed.error) {
-            onError(new Error(parsed.message || parsed.error || 'AI agent execution failed'));
+            const friendlyErr = formatAiErrorMessage(parsed.message || parsed.error);
+            onError(new Error(friendlyErr));
             return;
           }
 
@@ -256,7 +410,6 @@ export async function invokeAgentStream(message, projectId, { onProgress, onComp
             onProgress(parsed);
           }
         } catch {
-          // If not valid JSON, treat as raw text progress message
           if (payload.includes('Agent execution completed')) {
             completed = true;
             onProgress(payload);
@@ -268,7 +421,6 @@ export async function invokeAgentStream(message, projectId, { onProgress, onComp
       }
     }
 
-    // Process any remaining bytes in the buffer
     if (buffer.trim()) {
       const remaining = buffer.trim().replace(/^data:\s*/, '');
       try {
@@ -291,6 +443,6 @@ export async function invokeAgentStream(message, projectId, { onProgress, onComp
       onProgress('Client stream stopped');
       return;
     }
-    onError(err);
+    onError(new Error(formatAiErrorMessage(err)));
   }
 }

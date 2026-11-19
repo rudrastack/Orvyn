@@ -26,6 +26,7 @@ export const chatSlice = createSlice({
         id: action.payload.id || ('msg-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7)),
         role: 'assistant',
         content: action.payload.content || '',
+        userPrompt: action.payload.userPrompt || '',
         progressEvents: action.payload.progressEvents || [],
         timestamp: Date.now(),
         status: action.payload.status || 'streaming'
@@ -45,7 +46,7 @@ export const chatSlice = createSlice({
     },
     setAssistantCompleted: (state, action) => {
       const { messageId, finalContent } = action.payload;
-      state.aiStatus = 'completed';
+      state.aiStatus = 'idle';
       state.currentProgress = null;
       const target = state.messages.find((m) => m.id === messageId);
       if (target) {
@@ -62,8 +63,8 @@ export const chatSlice = createSlice({
       }
     },
     setAiError: (state, action) => {
-      const { messageId, error } = action.payload;
-      state.aiStatus = 'error';
+      const { messageId, error, userPrompt } = action.payload;
+      state.aiStatus = 'idle'; // Reset back to idle so user is never locked out of typing
       state.error = error;
       state.currentProgress = null;
 
@@ -72,6 +73,7 @@ export const chatSlice = createSlice({
         if (target) {
           target.status = 'error';
           target.error = error;
+          if (userPrompt) target.userPrompt = userPrompt;
         }
       }
     },

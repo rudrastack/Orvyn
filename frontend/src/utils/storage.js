@@ -12,7 +12,6 @@ export function getSavedTheme() {
   } catch (e) {
     console.warn('Failed to read theme from localStorage', e);
   }
-  // Check system preference
   if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
     return 'dark';
   }
@@ -32,7 +31,7 @@ export function getSavedWorkspace() {
     const raw = localStorage.getItem(WORKSPACE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed && parsed.sandboxId && parsed.previewUrl && parsed.agentUrl) {
+    if (parsed && (parsed.sandboxId || parsed.projectId)) {
       return parsed;
     }
   } catch (e) {
@@ -43,15 +42,17 @@ export function getSavedWorkspace() {
 
 export function saveWorkspace(workspaceData) {
   try {
-    if (!workspaceData || !workspaceData.sandboxId) {
+    if (!workspaceData) {
       localStorage.removeItem(WORKSPACE_KEY);
     } else {
       localStorage.setItem(
         WORKSPACE_KEY,
         JSON.stringify({
-          sandboxId: workspaceData.sandboxId,
-          previewUrl: workspaceData.previewUrl,
-          agentUrl: workspaceData.agentUrl,
+          projectId: workspaceData.projectId || null,
+          projectName: workspaceData.projectName || workspaceData.title || null,
+          sandboxId: workspaceData.sandboxId || null,
+          previewUrl: workspaceData.previewUrl || null,
+          agentUrl: workspaceData.agentUrl || null,
           savedAt: Date.now()
         })
       );

@@ -10,16 +10,24 @@ import {
   Copy, 
   Check, 
   Globe, 
-  AlertTriangle 
+  AlertTriangle,
+  Loader2 
 } from 'lucide-react';
 
 export default function PreviewPanel() {
   const dispatch = useDispatch();
   const previewUrl = useSelector((state) => state.workspace.previewUrl);
+  const workspaceStatus = useSelector((state) => state.workspace.status);
   const viewportMode = useSelector((state) => state.preview.viewportMode);
   const refreshKey = useSelector((state) => state.preview.refreshKey);
+
   const [copied, setCopied] = useState(false);
   const [iframeError, setIframeError] = useState(false);
+  const [loadedToken, setLoadedToken] = useState('');
+
+  // Key tracking to declaratively determine loading state without setState in effects
+  const currentToken = previewUrl ? `${previewUrl}-${refreshKey}` : '';
+  const isIframeLoading = Boolean(previewUrl && loadedToken !== currentToken && !iframeError);
 
   const handleCopyUrl = () => {
     if (previewUrl) {
@@ -92,12 +100,12 @@ export default function PreviewPanel() {
         <div className="flex-1 max-w-md mx-2 flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-elevated border border-subtle text-xs text-text-secondary">
           <Globe className="w-3 h-3 text-text-muted shrink-0" />
           <span className="truncate select-all text-[11px] font-mono flex-1">
-            {previewUrl || 'about:blank'}
+            {previewUrl || 'Waiting for sandbox...'}
           </span>
           {previewUrl && (
             <button
               onClick={handleCopyUrl}
-              className="p-0.5 rounded hover:bg-surface-subtle text-text-muted hover:text-text-primary transition-colors"
+              className="p-0.5 rounded hover:bg-surface-subtle text-text-muted hover:text-text-primary transition-colors cursor-pointer"
               title="Copy URL"
             >
               {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
@@ -113,16 +121,16 @@ export default function PreviewPanel() {
               dispatch(triggerRefresh());
             }}
             disabled={!previewUrl}
-            className="p-1.5 rounded-md hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors disabled:opacity-40"
+            className="p-1.5 rounded-md hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors disabled:opacity-40 cursor-pointer"
             title="Reload Preview"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className={`w-3.5 h-3.5 ${isIframeLoading && previewUrl ? 'animate-spin' : ''}`} />
           </button>
 
           <button
             onClick={handleOpenExternal}
             disabled={!previewUrl}
-            className="p-1.5 rounded-md hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors disabled:opacity-40"
+            className="p-1.5 rounded-md hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors disabled:opacity-40 cursor-pointer"
             title="Open in New Tab"
           >
             <ExternalLink className="w-3.5 h-3.5" />
@@ -131,17 +139,23 @@ export default function PreviewPanel() {
       </div>
 
       {/* Preview Frame Container */}
-      <div className="flex-1 bg-surface-base p-2 md:p-3 flex items-center justify-center overflow-auto">
+      <div className="flex-1 bg-surface-base p-2 md:p-3 flex items-center justify-center overflow-auto relative">
         {!previewUrl ? (
           <div className="text-center p-8 max-w-sm flex flex-col items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-surface-elevated border border-subtle flex items-center justify-center text-text-muted">
-              <Globe className="w-6 h-6 stroke-1.5" />
+              {workspaceStatus === 'starting' ? (
+                <Loader2 className="w-6 h-6 animate-spin text-accent-primary" />
+              ) : (
+                <Globe className="w-6 h-6 stroke-1.5" />
+              )}
             </div>
             <h3 className="text-sm font-semibold text-text-primary">
-              Live Preview Waiting
+              {workspaceStatus === 'starting' ? 'Starting Sandbox Preview...' : 'Live Preview Waiting'}
             </h3>
             <p className="text-xs text-text-secondary leading-relaxed">
-              When a sandbox is created, your application will load here live with automatic Vite HMR updates.
+              {workspaceStatus === 'starting'
+                ? 'Sandbox container is booting up. Live preview will automatically load when ready.'
+                : 'When a sandbox is created, your application will load here live with automatic Vite HMR updates.'}
             </p>
           </div>
         ) : iframeError ? (
@@ -159,13 +173,13 @@ export default function PreviewPanel() {
                   setIframeError(false);
                   dispatch(triggerRefresh());
                 }}
-                className="px-3 py-1.5 text-xs rounded-md bg-accent-primary text-white font-medium hover:opacity-90 transition-opacity"
+                className="px-3 py-1.5 text-xs rounded-md bg-accent text-white font-medium hover:opacity-90 transition-opacity cursor-pointer"
               >
                 Retry Load
               </button>
               <button
                 onClick={handleOpenExternal}
-                className="px-3 py-1.5 text-xs rounded-md bg-surface-elevated text-text-primary font-medium hover:bg-surface-subtle border border-subtle transition-colors"
+                className="px-3 py-1.5 text-xs rounded-md bg-surface-elevated text-text-primary font-medium hover:bg-surface-subtle border border-subtle transition-colors cursor-pointer"
               >
                 Open External
               </button>
@@ -173,13 +187,23 @@ export default function PreviewPanel() {
           </div>
         ) : (
           <div
-            className={`h-full ${getViewportWidth()} bg-surface-panel rounded-lg border border-subtle shadow-sm overflow-hidden transition-all duration-200 flex flex-col`}
+            className={`h-full ${getViewportWidth()} bg-surface-panel rounded-lg border border-subtle shadow-sm overflow-hidden transition-all duration-200 flex flex-col relative`}
           >
+            {isIframeLoading && (
+              <div className="absolute inset-0 bg-surface-base/80 backdrop-blur-xs flex flex-col items-center justify-center gap-2 z-10 text-xs text-text-muted">
+                <Loader2 className="w-5 h-5 animate-spin text-accent" />
+                <span>Loading preview...</span>
+              </div>
+            )}
             <iframe
               key={refreshKey}
               src={previewUrl}
               title="Orvyn Live Preview"
-              onError={() => setIframeError(true)}
+              onLoad={() => setLoadedToken(currentToken)}
+              onError={() => {
+                setLoadedToken(currentToken);
+                setIframeError(true);
+              }}
               className="w-full h-full border-none bg-white"
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals"
             />

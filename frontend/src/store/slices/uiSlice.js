@@ -14,8 +14,11 @@ if (typeof document !== 'undefined') {
 
 const initialState = {
   theme: initialTheme, // 'dark' | 'light'
-  activeMobileTab: 'chat', // 'chat' | 'preview' | 'files'
-  isSidebarOpen: true
+  activeMobileTab: 'editor', // 'files' | 'editor' | 'preview' | 'chat'
+  isSidebarOpen: true,
+  isAiPanelOpen: false, // AI chat side panel in IDE
+  ideLayout: 'split', // 'editor' | 'preview' | 'split'
+  splitRatio: 50 // percentage for split view divider
 };
 
 export const uiSlice = createSlice({
@@ -53,6 +56,18 @@ export const uiSlice = createSlice({
     },
     setSidebarOpen: (state, action) => {
       state.isSidebarOpen = action.payload;
+    },
+    toggleAiPanel: (state) => {
+      state.isAiPanelOpen = !state.isAiPanelOpen;
+    },
+    setAiPanelOpen: (state, action) => {
+      state.isAiPanelOpen = action.payload;
+    },
+    setIdeLayout: (state, action) => {
+      state.ideLayout = action.payload;
+    },
+    setSplitRatio: (state, action) => {
+      state.splitRatio = Math.max(20, Math.min(80, action.payload));
     }
   }
 });
@@ -62,7 +77,11 @@ export const {
   toggleTheme,
   setActiveMobileTab,
   toggleSidebar,
-  setSidebarOpen
+  setSidebarOpen,
+  toggleAiPanel,
+  setAiPanelOpen,
+  setIdeLayout,
+  setSplitRatio
 } = uiSlice.actions;
 
 export default uiSlice.reducer;
