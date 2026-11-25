@@ -1,29 +1,22 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
-
 metadata:
   name: orvyn-ingress
-
   annotations:
     nginx.ingress.kubernetes.io/proxy-read-timeout: "6000"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "6000"
     nginx.ingress.kubernetes.io/proxy-connect-timeout: "6000"
-
     nginx.ingress.kubernetes.io/affinity: "cookie"
     nginx.ingress.kubernetes.io/session-cookie-name: "route"
-
   labels:
     app.kubernetes.io/name: orvyn-ingress
-
 spec:
   ingressClassName: nginx
-
   rules:
-    # Frontend API routes and Socket.IO
-    - host: localhost
+    # Production Frontend API routes and Socket.IO (www)
+    - host: www.orvynai.dpdns.org
       http:
         paths:
-          # Sandbox API
           - path: "/api/sandbox"
             pathType: Prefix
             backend:
@@ -31,8 +24,6 @@ spec:
                 name: sandbox-service
                 port:
                   number: 80
-
-          # AI orchestration API
           - path: "/api/ai"
             pathType: Prefix
             backend:
@@ -40,8 +31,6 @@ spec:
                 name: ai-service
                 port:
                   number: 80
-
-          # Authentication API
           - path: "/api/auth"
             pathType: Prefix
             backend:
@@ -49,8 +38,72 @@ spec:
                 name: auth-service
                 port:
                   number: 80
+          - path: "/socket.io"
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: router-service
+                port:
+                  number: 80
 
-          # Socket.IO
+    # Production Frontend API routes and Socket.IO (apex)
+    - host: orvynai.dpdns.org
+      http:
+        paths:
+          - path: "/api/sandbox"
+            pathType: Prefix
+            backend:
+              service:
+                name: sandbox-service
+                port:
+                  number: 80
+          - path: "/api/ai"
+            pathType: Prefix
+            backend:
+              service:
+                name: ai-service
+                port:
+                  number: 80
+          - path: "/api/auth"
+            pathType: Prefix
+            backend:
+              service:
+                name: auth-service
+                port:
+                  number: 80
+          - path: "/socket.io"
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: router-service
+                port:
+                  number: 80
+
+    # Localhost API routes and Socket.IO
+    - host: localhost
+      http:
+        paths:
+          - path: "/api/sandbox"
+            pathType: Prefix
+            backend:
+              service:
+                name: sandbox-service
+                port:
+                  number: 80
+          - path: "/api/ai"
+            pathType: Prefix
+            backend:
+              service:
+                name: ai-service
+                port:
+                  number: 80
+          - path: "/api/auth"
+            pathType: Prefix
+            backend:
+              service:
+                name: auth-service
+                port:
+                  number: 80
           - path: "/socket.io"
             pathType: ImplementationSpecific
             backend:
@@ -60,7 +113,7 @@ spec:
                   number: 80
 
     # Dynamic sandbox preview
-    - host: "*.preview.localhost"
+    - host: "*.preview.orvynai.dpdns.org"
       http:
         paths:
           - path: /
@@ -72,7 +125,7 @@ spec:
                   number: 80
 
     # Dynamic sandbox agent
-    - host: "*.agent.localhost"
+    - host: "*.agent.orvynai.dpdns.org"
       http:
         paths:
           - path: /

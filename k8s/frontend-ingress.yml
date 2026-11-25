@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: orvyn-frontend-ingress
+  namespace: default
+  annotations:
+    nginx.ingress.kubernetes.io/upstream-vhost: "orvynai-frontend.s3-website.ap-south-1.amazonaws.com"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: www.orvynai.dpdns.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend-s3-service
+                port:
+                  number: 80
+    - host: orvynai.dpdns.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend-s3-service
+                port:
+                  number: 80

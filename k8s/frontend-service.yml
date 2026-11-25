@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-s3-service
+  namespace: default
+spec:
+  type: ExternalName
+  externalName: orvynai-frontend.s3-website.ap-south-1.amazonaws.com
+  ports:
+    - port: 80

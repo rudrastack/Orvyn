@@ -2,14 +2,6 @@ import { k8sCoreV1Api } from './config.js';
 
 export async function createPod(sandboxId, projectId) {
 
-    const AGENT_IMAGE = process.env.SANDBOX_AGENT_IMAGE;
-    const TEMPLATE_IMAGE = process.env.SANDBOX_TEMPLATE_IMAGE;
-
-    if (!AGENT_IMAGE || !TEMPLATE_IMAGE) {
-        throw new Error(
-            "Missing SANDBOX_AGENT_IMAGE or SANDBOX_TEMPLATE_IMAGE"
-        );
-    }
 
     const podManifest = {
         metadata: {
@@ -29,7 +21,7 @@ export async function createPod(sandboxId, projectId) {
             initContainers: [
                 {
                     name: 'init-container',
-                    image: TEMPLATE_IMAGE,
+                    image: '324859216173.dkr.ecr.ap-south-1.amazonaws.com/template',
                     imagePullPolicy: "IfNotPresent",
                     command: ["sh", "-c", "cp -r /workspace/. /seed/"],
                     volumeMounts: [
@@ -42,7 +34,7 @@ export async function createPod(sandboxId, projectId) {
             ],
             containers: [
                 {
-                    image: TEMPLATE_IMAGE,
+                    image: '324859216173.dkr.ecr.ap-south-1.amazonaws.com/template',
                     imagePullPolicy: "IfNotPresent",
                     name: "main-sandbox-container",
                     ports: [{ containerPort: 5173, name: "http" }],
@@ -65,7 +57,7 @@ export async function createPod(sandboxId, projectId) {
 
                 },
                 {
-                    image: AGENT_IMAGE,
+                    image: '324859216173.dkr.ecr.ap-south-1.amazonaws.com/agent',
                     imagePullPolicy: "IfNotPresent",
                     name: "agent-container",
                     ports: [{ containerPort: 3000, name: "http" }],
@@ -88,7 +80,7 @@ export async function createPod(sandboxId, projectId) {
 
                 },
                 {
-                    image: 'sync-agent',
+                    image: '324859216173.dkr.ecr.ap-south-1.amazonaws.com/sync-agent',
                     imagePullPolicy: "IfNotPresent",
                     name: "sync-agent-container",
                     ports: [{ containerPort: 4000, name: "http" }],

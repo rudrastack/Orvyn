@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: router-server
-          image: router
+          image: 324859216173.dkr.ecr.ap-south-1.amazonaws.com/router
           imagePullPolicy: IfNotPresent
 
           resources:
