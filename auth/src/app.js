@@ -35,7 +35,7 @@ passport.use(
             clientSecret: process.env.GOOGLE_CLIENT_SECRET,
             callbackURL:
                 process.env.GOOGLE_CALLBACK_URL ||
-                'http://localhost:5173/api/auth/google/callback',
+                'http://www.orvynai.dpdns.org/api/auth/google/callback',
         },
         async (accessToken, refreshToken, profile, done) => {
             try {

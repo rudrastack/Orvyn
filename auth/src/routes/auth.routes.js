@@ -55,7 +55,7 @@ router.get(
             });
 
             // Redirect to frontend
-            return res.redirect("http://localhost:5173");
+            return res.redirect("http://www.orvynai.dpdns.org");
 
         } catch (error) {
             console.error(

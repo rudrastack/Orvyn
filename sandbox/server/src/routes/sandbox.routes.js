@@ -7,6 +7,7 @@ import { authMiddleware } from '../middlewares/auth.middleware.js';
 import Project from '../models/project.model.js';
 
 const router = Router();
+const BASE_DOMAIN = process.env.BASE_DOMAIN || "orvynai.dpdns.org";
 
 router.post("/project", authMiddleware, async (req, res) => {
     const { title } = req.body;
@@ -59,8 +60,8 @@ router.post("/start", authMiddleware, async (req, res) => {
             message: "Sandbox environment created successfully",
             sandboxId,
             projectId: project._id,
-            previewUrl: `http://${sandboxId}.preview.localhost`,
-            agentUrl: `http://${sandboxId}.agent.localhost`
+            previewUrl: `http://${sandboxId}.preview.${BASE_DOMAIN}`,
+            agentUrl: `http://${sandboxId}.agent.${BASE_DOMAIN}`
         });
 
     } catch (error) {

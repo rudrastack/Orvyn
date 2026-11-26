@@ -146,7 +146,7 @@ export default function ProjectLauncher() {
 
         <div className="flex items-center gap-3">
           <a
-            href="http://localhost:5173"
+            href="http://www.orvynai.dpdns.org"
             onClick={(e) => { e.preventDefault(); dispatch(fetchRecentProjects()); }}
             className="text-xs text-text-muted hover:text-text-primary transition-colors flex items-center gap-1.5"
             title="Refresh projects"

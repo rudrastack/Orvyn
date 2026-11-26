@@ -7,6 +7,9 @@ import * as z from "zod";
 const AGENT_URL =
     process.env.AGENT_BASE_URL || "http://localhost";
 
+const AGENT_DOMAIN =
+    process.env.AGENT_DOMAIN || "agent.orvynai.dpdns.org";
+
 
 // Get the correct sandbox host for the current agent invocation.
 function getAgentRequestConfig(runtime) {
@@ -27,7 +30,7 @@ function getAgentRequestConfig(runtime) {
         throw new Error("Invalid projectId format");
     }
 
-    const agentHost = `${projectId}.agent.localhost`;
+    const agentHost = `${projectId}.${AGENT_DOMAIN}`;
 
     return {
         headers: {

@@ -161,15 +161,20 @@ function isValidSandboxId(sandboxId) {
 /* 
    HOSTNAME ROUTING
  */
+const BASE_DOMAIN = (process.env.BASE_DOMAIN || "orvynai.dpdns.org")
+    .toLowerCase()
+    .replace(/\./g, "\\.");
+
+const HOST_REGEX = new RegExp(
+    `^([a-z0-9-]+)\\.(preview|agent)\\.(?:${BASE_DOMAIN}|localhost)$`
+);
 
 function getSandboxRoute(hostHeader) {
     const hostname = (hostHeader || "")
         .split(":")[0]
         .toLowerCase();
 
-    const match = hostname.match(
-        /^([a-z0-9-]+)\.(preview|agent)\.localhost$/
-    );
+    const match = hostname.match(HOST_REGEX);
 
     if (!match) {
         return null;
@@ -180,7 +185,6 @@ function getSandboxRoute(hostHeader) {
         type: match[2],
     };
 }
-
 /* 
    WEBSOCKET UPGRADE HANDLER
 
