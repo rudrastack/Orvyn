@@ -47,14 +47,14 @@ export function connectTerminalSocket({
   currentSandboxId = sandboxId;
 
   try {
-    // Configure Socket.IO with polling transport only, disabling websocket upgrades
+
+    // Configure Socket.IO with WebSocket transport to match router handleUpgrade
     const socket = io({
       path: '/socket.io/',
       query: {
         sandboxId: sandboxId
       },
-      transports: ['polling'],
-      upgrade: false,
+      transports: ['websocket'],
       reconnection: true,
       reconnectionAttempts: 10,
       reconnectionDelay: 1000,
