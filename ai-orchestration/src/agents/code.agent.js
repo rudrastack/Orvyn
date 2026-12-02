@@ -10,9 +10,7 @@ import {
 } from "../tools.js";
 
 
-/* =====================================================
-   1. AI MODEL CONFIGURATION
-===================================================== */
+/* 1. AI MODEL CONFIGURATION */
 
 const model = new ChatGoogleGenerativeAI({
     model: "gemini-3.6-flash",
@@ -25,18 +23,14 @@ const model = new ChatGoogleGenerativeAI({
     maxRetries: 3,
 });
 
-/* =====================================================
-   2. AGENT CONTEXT SCHEMA
-===================================================== */
+/* 2. AGENT CONTEXT SCHEMA*/
 
 const contextSchema = z.object({
     projectId: z.string().min(1),
 });
 
 
-/* =====================================================
-   3. SYSTEM PROMPT
-===================================================== */
+/* 3. SYSTEM PROMPT */
 
  const systemPrompt = `
 You are Orvyn, an AI coding agent specializing in React,
@@ -127,9 +121,7 @@ Your goal is to implement the requested change reliably, preserve
 existing functionality, and finish without redundant operations.
 `;
 
-/* =====================================================
-   4. CREATE AGENT
-===================================================== */
+/* 4. CREATE AGENT */
 
 const agent = createAgent({
     model,
@@ -146,9 +138,7 @@ const agent = createAgent({
 });
 
 
-/* =====================================================
-   5. LIMIT AGENT EXECUTION
-===================================================== */
+/* 5. LIMIT AGENT EXECUTION */
 
 // Prevent excessive agent execution cycles.
 // Complex tasks may need a higher limit.

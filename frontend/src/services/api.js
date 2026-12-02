@@ -218,7 +218,7 @@ export async function getRecentProjects() {
  */
 export async function listProjectFiles(agentUrl) {
   if (!agentUrl) throw new Error('Cannot list files: agentUrl is missing');
-  
+
   const base = normalizeUrl(agentUrl);
   const targetUrl = `${base}/list-files`;
 
@@ -412,13 +412,18 @@ export async function invokeAgentStream(message, projectId, { onProgress, onComp
     }
 
     const reader = response.body.getReader();
+    if (signal) {
+      signal.addEventListener('abort', () => {
+        reader.cancel().catch(() => { });
+      }, { once: true });
+    }
     const decoder = new TextDecoder('utf-8');
     let buffer = '';
     let completed = false;
 
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done || signal?.aborted) break;
 
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
@@ -439,7 +444,7 @@ export async function invokeAgentStream(message, projectId, { onProgress, onComp
 
         try {
           const parsed = JSON.parse(payload);
-          
+
           if (parsed.success === false || parsed.error) {
             const friendlyErr = formatAiErrorMessage(parsed.message || parsed.error);
             onError(new Error(friendlyErr));
@@ -487,6 +492,7 @@ export async function invokeAgentStream(message, projectId, { onProgress, onComp
   } catch (err) {
     if (signal && signal.aborted) {
       onProgress('Client stream stopped');
+      onComplete({ success: false, aborted: true, message: 'Client stream stopped' });
       return;
     }
     onError(new Error(formatAiErrorMessage(err)));
