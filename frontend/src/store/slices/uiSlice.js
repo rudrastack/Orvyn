@@ -14,8 +14,9 @@ if (typeof document !== 'undefined') {
 
 const initialState = {
   theme: initialTheme, // 'dark' | 'light'
-  activeMobileTab: 'editor', // 'files' | 'editor' | 'preview' | 'chat'
+  activeMobileTab: 'editor', // 'editor' | 'preview' | 'chat'
   isSidebarOpen: true,
+  isMobileExplorerOpen: false,
   isAiPanelOpen: false, // AI chat side panel in IDE
   ideLayout: 'split', // 'editor' | 'preview' | 'split'
   splitRatio: 50 // percentage for split view divider
@@ -57,6 +58,12 @@ export const uiSlice = createSlice({
     setSidebarOpen: (state, action) => {
       state.isSidebarOpen = action.payload;
     },
+    toggleMobileExplorer: (state) => {
+      state.isMobileExplorerOpen = !state.isMobileExplorerOpen;
+    },
+    setMobileExplorerOpen: (state, action) => {
+      state.isMobileExplorerOpen = action.payload;
+    },
     toggleAiPanel: (state) => {
       state.isAiPanelOpen = !state.isAiPanelOpen;
     },
@@ -78,6 +85,8 @@ export const {
   setActiveMobileTab,
   toggleSidebar,
   setSidebarOpen,
+  toggleMobileExplorer,
+  setMobileExplorerOpen,
   toggleAiPanel,
   setAiPanelOpen,
   setIdeLayout,

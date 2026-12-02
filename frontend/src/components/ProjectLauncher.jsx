@@ -24,6 +24,8 @@ import {
   Code2,
   Play
 } from 'lucide-react';
+import OrvynLogo from './OrvynLogo';
+import UserProfileMenu from './UserProfileMenu';
 
 function formatRelativeTime(date) {
   if (!date || isNaN(date.getTime())) return 'Recently';
@@ -129,22 +131,17 @@ export default function ProjectLauncher() {
   });
 
   return (
-    <div className="min-h-screen w-full bg-surface-base text-text-primary flex flex-col overflow-y-auto selection:bg-accent-subtle selection:text-accent-primary">
+    <div className="h-full w-full bg-surface-base text-text-primary flex flex-col overflow-y-auto overflow-x-hidden touch-scroll selection:bg-accent-subtle selection:text-accent-primary">
       {/* Top Header */}
-      <header className="h-14 border-b border-subtle bg-surface-panel/80 backdrop-blur-md sticky top-0 z-20 px-6 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-7 h-7 rounded-lg border-2 border-accent text-accent-primary flex items-center justify-center font-bold text-xs tracking-tighter bg-accent-subtle/40">
-            O
-          </div>
-          <span className="font-bold text-sm tracking-tight text-text-primary">
-            ORVYN
-          </span>
-          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-surface-elevated text-text-muted border border-subtle">
+      <header className="h-14 border-b border-subtle bg-surface-panel/80 backdrop-blur-md sticky top-0 z-20 px-4 sm:px-6 flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <OrvynLogo size="md" />
+          <span className="hidden sm:inline-flex text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-surface-elevated text-text-muted border border-subtle shrink-0">
             AI Studio
           </span>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <a
             href="http://www.orvynai.dpdns.org"
             onClick={(e) => { e.preventDefault(); dispatch(fetchRecentProjects()); }}
@@ -170,6 +167,9 @@ export default function ProjectLauncher() {
               <Moon className="w-4 h-4" />
             )}
           </button>
+
+          {/* Authenticated User Profile Menu */}
+          <UserProfileMenu />
         </div>
       </header>
 

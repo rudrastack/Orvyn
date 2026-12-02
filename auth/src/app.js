@@ -11,16 +11,22 @@ import cors from 'cors';
 import authRoutes from './routes/auth.routes.js';
 
 const app = express();
-app.use(cors(
-    {
-        origin: [
-        'http://www.orvynai.dpdns.org',
-        'http://orvynai.dpdns.org',
-        'http://localhost:5173',
-    ],
-        credentials: true,
-    }
-));
+app.set('trust proxy', 1);
+
+const allowedOrigins = [
+    'http://www.orvynai.dpdns.org',
+    'http://orvynai.dpdns.org',
+    'https://www.orvynai.dpdns.org',
+    'https://orvynai.dpdns.org',
+    'http://localhost:5173',
+    'http://localhost',
+    process.env.FRONTEND_URL,
+].filter(Boolean);
+
+app.use(cors({
+    origin: allowedOrigins,
+    credentials: true,
+}));
 
 app.use(morgan('dev'));
 app.use(express.json());
@@ -65,9 +71,17 @@ passport.use(
                     console.log("New Google user saved:", user.email);
 
                 } else {
-                    // Link Google ID if this account doesn't have one.
+                    // Link Google ID or backfill avatar if missing.
+                    let shouldSave = false;
                     if (!user.googleId) {
                         user.googleId = profile.id;
+                        shouldSave = true;
+                    }
+                    if (!user.avatar && profile.photos?.[0]?.value) {
+                        user.avatar = profile.photos[0].value;
+                        shouldSave = true;
+                    }
+                    if (shouldSave) {
                         await user.save();
                     }
 

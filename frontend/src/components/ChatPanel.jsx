@@ -34,7 +34,7 @@ import {
   X,
   RefreshCw
 } from 'lucide-react';
-import { setAiPanelOpen } from '../store/slices/uiSlice';
+import { setAiPanelOpen, setActiveMobileTab } from '../store/slices/uiSlice';
 
 const SUGGESTIONS = [
   { label: 'Build a modern portfolio', icon: Layout, prompt: 'Build a modern responsive portfolio website with project gallery, skills showcase, and contact section.' },
@@ -223,7 +223,7 @@ export default function ChatPanel() {
   const isWorking = aiStatus === 'streaming' || aiStatus === 'starting-sandbox';
 
   return (
-    <div className="w-full h-full flex flex-col bg-surface-panel select-none">
+    <div className="w-full h-full min-h-0 min-w-0 flex flex-col bg-surface-panel select-none">
       {/* Panel Header */}
       <div className="h-10 px-3 border-b border-subtle flex items-center justify-between text-xs font-semibold text-text-primary shrink-0">
         <div className="flex items-center gap-2">
@@ -231,8 +231,12 @@ export default function ChatPanel() {
           <span>AI Assistant</span>
         </div>
         <button
-          onClick={() => dispatch(setAiPanelOpen(false))}
-          className="p-1 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+          type="button"
+          onClick={() => {
+            dispatch(setAiPanelOpen(false));
+            dispatch(setActiveMobileTab('editor'));
+          }}
+          className="min-w-[32px] min-h-[32px] md:min-w-0 md:min-h-0 p-1 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors cursor-pointer flex items-center justify-center"
           title="Close AI Assistant"
         >
           <X className="w-3.5 h-3.5" />
@@ -243,7 +247,7 @@ export default function ChatPanel() {
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto p-4 space-y-4"
+        className="flex-1 min-h-0 overflow-y-auto touch-scroll p-3 sm:p-4 space-y-4"
       >
         {messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center min-h-[70%] text-center px-2 py-8">
@@ -374,7 +378,7 @@ export default function ChatPanel() {
       </div>
 
       {/* Message Composer */}
-      <div className="p-3 border-t border-subtle bg-surface-panel shrink-0">
+      <div className="p-2.5 sm:p-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t border-subtle bg-surface-panel shrink-0">
         <form onSubmit={handleSubmit} className="relative">
           <textarea
             ref={textareaRef}
@@ -388,15 +392,15 @@ export default function ChatPanel() {
                 ? 'AI is working on your workspace...'
                 : 'Describe an app or ask to edit files... (Enter to send, Shift+Enter for new line)'
             }
-            className="w-full text-xs bg-surface-elevated border border-subtle rounded-xl p-3 pr-20 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent transition-all resize-none max-h-40 disabled:opacity-60"
+            className="w-full text-[13px] md:text-xs bg-surface-elevated border border-subtle rounded-xl p-3 pr-14 text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent transition-all resize-none max-h-40 disabled:opacity-60"
           />
 
-          <div className="absolute right-2 bottom-3 flex items-center gap-1">
+          <div className="absolute right-2 bottom-2.5 flex items-center gap-1">
             {isWorking ? (
               <button
                 type="button"
                 onClick={handleStopStream}
-                className="p-1.5 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500/20 transition-colors border border-red-500/20 cursor-pointer"
+                className="p-2 md:p-1.5 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500/20 transition-colors border border-red-500/20 cursor-pointer"
                 title="Stop streaming"
               >
                 <Square className="w-3.5 h-3.5 fill-current" />
@@ -405,7 +409,7 @@ export default function ChatPanel() {
               <button
                 type="submit"
                 disabled={!input.trim()}
-                className="p-1.5 rounded-lg bg-accent text-white hover:opacity-90 transition-opacity disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed shadow-xs"
+                className="p-2 md:p-1.5 rounded-lg bg-accent text-white hover:opacity-90 transition-opacity disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed shadow-xs"
                 title="Send instruction"
               >
                 <Send className="w-3.5 h-3.5" />

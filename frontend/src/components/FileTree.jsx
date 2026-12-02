@@ -46,8 +46,9 @@ function TreeNode({ node, level = 0, selectedFile, onSelectFile }) {
     return (
       <div className="select-none">
         <button
+          type="button"
           onClick={() => setIsOpen(!isOpen)}
-          className="w-full flex items-center gap-1.5 px-2 py-1 text-xs text-text-secondary hover:text-text-primary hover:bg-surface-elevated rounded transition-colors text-left"
+          className="w-full flex items-center gap-1.5 px-2 py-2 md:py-1 min-h-[36px] md:min-h-0 text-[13px] md:text-xs text-text-secondary hover:text-text-primary hover:bg-surface-elevated rounded transition-colors text-left cursor-pointer"
           style={{ paddingLeft: `${level * 12 + 8}px` }}
         >
           {isOpen ? (
@@ -84,8 +85,9 @@ function TreeNode({ node, level = 0, selectedFile, onSelectFile }) {
 
   return (
     <button
+      type="button"
       onClick={() => onSelectFile(node.path)}
-      className={`w-full flex items-center gap-1.5 px-2 py-1 text-xs rounded transition-colors text-left ${
+      className={`w-full flex items-center gap-1.5 px-2 py-2 md:py-1 min-h-[36px] md:min-h-0 text-[13px] md:text-xs rounded transition-colors text-left cursor-pointer ${
         isSelected
           ? 'bg-accent-subtle text-accent-primary font-medium border-l-2 border-accent'
           : 'text-text-secondary hover:text-text-primary hover:bg-surface-elevated'

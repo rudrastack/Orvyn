@@ -3,6 +3,7 @@ import {
   toggleTheme, 
   setActiveMobileTab, 
   toggleSidebar, 
+  toggleMobileExplorer,
   toggleAiPanel, 
   setIdeLayout 
 } from '../store/slices/uiSlice';
@@ -18,9 +19,10 @@ import {
   Code, 
   Eye, 
   PanelLeft,
-  FolderTree,
-  MessageSquare
+  Menu
 } from 'lucide-react';
+import OrvynLogo from './OrvynLogo';
+import UserProfileMenu from './UserProfileMenu';
 
 export default function Header() {
   const dispatch = useDispatch();
@@ -31,7 +33,8 @@ export default function Header() {
   const terminalStatus = useSelector((state) => state.terminal.status);
   const isAiPanelOpen = useSelector((state) => state.ui.isAiPanelOpen);
   const ideLayout = useSelector((state) => state.ui.ideLayout);
-  const isSidebarOpen = useSelector((state) => state.ui.isSidebarOpen);
+  const isIdeSidebarOpen = useSelector((state) => state.ui.isSidebarOpen);
+  const isMobileExplorerOpen = useSelector((state) => state.ui.isMobileExplorerOpen);
 
   const workspaceStatus = useSelector((state) => state.workspace.status);
   const aiStatus = useSelector((state) => state.chat.aiStatus);
@@ -40,6 +43,10 @@ export default function Header() {
 
   const handleBackToLauncher = () => {
     dispatch(setViewMode('launcher'));
+  };
+
+  const handleMobileAiToggle = () => {
+    dispatch(setActiveMobileTab(activeMobileTab === 'chat' ? 'editor' : 'chat'));
   };
 
   // Determine dynamic project status pill
@@ -82,26 +89,43 @@ export default function Header() {
   const statusBadge = getStatusBadge();
 
   return (
-    <header className="h-13 border-b border-subtle bg-surface-panel flex items-center justify-between px-3 md:px-4 select-none shrink-0 z-30">
-      {/* Left: Brand + Navigation back to Launcher + Project Name */}
-      <div className="flex items-center gap-2 sm:gap-3">
-        {/* Return to Launcher Button */}
+    <header className="h-13 border-b border-subtle bg-surface-panel flex items-center justify-between gap-2 px-2.5 sm:px-3 md:px-4 select-none shrink-0 z-30">
+      {/* Left: Navigation, Brand & Project Name */}
+      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 md:flex-initial">
+        {/* Mobile Explorer / Navigation Drawer Button */}
         <button
+          type="button"
+          onClick={() => dispatch(toggleMobileExplorer())}
+          className={`md:hidden min-w-[36px] min-h-[36px] p-1.5 rounded-lg border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+            isMobileExplorerOpen
+              ? 'bg-surface-elevated text-text-primary border-subtle'
+              : 'bg-surface-elevated/60 text-text-secondary border-subtle hover:text-text-primary'
+          }`}
+          title="Open Workspace Navigation & Explorer"
+          aria-label="Open Workspace Navigation & Explorer"
+        >
+          <Menu className="w-4 h-4" />
+        </button>
+
+        {/* Return to Launcher Button (Tablet/Desktop) */}
+        <button
+          type="button"
           onClick={handleBackToLauncher}
-          className="flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-elevated transition-colors cursor-pointer"
+          className="hidden md:flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium text-text-secondary hover:text-text-primary hover:bg-surface-elevated transition-colors cursor-pointer shrink-0"
           title="Return to Project Launcher"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Projects</span>
+          <span className="hidden lg:inline">Projects</span>
         </button>
 
-        <div className="h-4 w-px bg-surface-elevated" />
+        <div className="hidden md:block h-4 w-px bg-surface-elevated shrink-0" />
 
-        {/* Sidebar Toggle Button */}
+        {/* Sidebar Toggle Button (Tablet/Desktop) */}
         <button
+          type="button"
           onClick={() => dispatch(toggleSidebar())}
-          className={`p-1.5 rounded-md border text-xs transition-colors cursor-pointer ${
-            isSidebarOpen
+          className={`hidden md:flex p-1.5 rounded-md border text-xs transition-colors cursor-pointer shrink-0 ${
+            isIdeSidebarOpen
               ? 'bg-surface-elevated text-text-primary border-subtle'
               : 'text-text-muted border-transparent hover:text-text-primary hover:bg-surface-elevated'
           }`}
@@ -111,33 +135,38 @@ export default function Header() {
         </button>
 
         {/* Brand & Project Info */}
-        <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded border-2 border-accent text-accent-primary flex items-center justify-center font-bold text-xs tracking-tighter">
-            O
-          </div>
-          <span className="font-bold text-xs tracking-tight text-text-primary hidden md:inline">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <OrvynLogo size="sm" showWordmark={false} />
+          <span className="font-bold text-xs tracking-[0.14em] text-text-primary hidden lg:inline shrink-0">
             ORVYN
           </span>
 
-          <span className="text-text-muted text-xs hidden md:inline">/</span>
+          <span className="text-text-muted text-xs hidden lg:inline shrink-0">/</span>
 
-          <span className="text-xs font-semibold text-text-primary max-w-[150px] sm:max-w-[200px] truncate">
+          <span className="text-xs font-semibold text-text-primary max-w-[115px] sm:max-w-[180px] lg:max-w-[200px] truncate">
             {projectName || 'Project'}
           </span>
 
+          {/* Compact Status Dot on Mobile */}
+          <span
+            className={`sm:hidden w-2 h-2 rounded-full shrink-0 ${statusBadge.dot}`}
+            title={statusBadge.text}
+          />
+
           {/* Dynamic Status Indicator */}
-          <div className={`hidden sm:flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusBadge.color}`}>
+          <div className={`hidden sm:flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium border shrink-0 ${statusBadge.color}`}>
             <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
             <span>{statusBadge.text}</span>
           </div>
         </div>
       </div>
 
-      {/* Center: Layout Switcher Tabs (Desktop) */}
-      <div className="hidden lg:flex items-center p-0.5 rounded-lg bg-surface-elevated border border-subtle">
+      {/* Center: Layout Switcher Tabs (Tablet & Desktop) */}
+      <div className="hidden md:flex items-center p-0.5 rounded-lg bg-surface-elevated border border-subtle shrink-0">
         <button
+          type="button"
           onClick={() => dispatch(setIdeLayout('editor'))}
-          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-md transition-all cursor-pointer ${
+          className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1 text-xs font-medium rounded-md transition-all cursor-pointer ${
             ideLayout === 'editor'
               ? 'bg-surface-panel text-text-primary shadow-xs font-semibold'
               : 'text-text-muted hover:text-text-secondary'
@@ -145,12 +174,13 @@ export default function Header() {
           title="Code Editor Tab"
         >
           <Code className="w-3.5 h-3.5" />
-          <span>Editor</span>
+          <span className="hidden lg:inline">Editor</span>
         </button>
 
         <button
+          type="button"
           onClick={() => dispatch(setIdeLayout('split'))}
-          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-md transition-all cursor-pointer ${
+          className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1 text-xs font-medium rounded-md transition-all cursor-pointer ${
             ideLayout === 'split'
               ? 'bg-surface-panel text-text-primary shadow-xs font-semibold'
               : 'text-text-muted hover:text-text-secondary'
@@ -158,12 +188,13 @@ export default function Header() {
           title="Split View (Editor + Live Preview)"
         >
           <Columns className="w-3.5 h-3.5" />
-          <span>Split View</span>
+          <span className="hidden lg:inline">Split View</span>
         </button>
 
         <button
+          type="button"
           onClick={() => dispatch(setIdeLayout('preview'))}
-          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-md transition-all cursor-pointer ${
+          className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1 text-xs font-medium rounded-md transition-all cursor-pointer ${
             ideLayout === 'preview'
               ? 'bg-surface-panel text-text-primary shadow-xs font-semibold'
               : 'text-text-muted hover:text-text-secondary'
@@ -171,56 +202,31 @@ export default function Header() {
           title="Live Preview Tab"
         >
           <Eye className="w-3.5 h-3.5" />
-          <span>Preview</span>
-        </button>
-      </div>
-
-      {/* Mobile Tabs Switcher */}
-      <div className="flex md:hidden items-center p-0.5 rounded-lg bg-surface-elevated border border-subtle">
-        <button
-          onClick={() => dispatch(setActiveMobileTab('files'))}
-          className={`p-1.5 rounded-md transition-colors ${
-            activeMobileTab === 'files' ? 'bg-surface-panel text-text-primary shadow-xs' : 'text-text-muted'
-          }`}
-          title="Files"
-        >
-          <FolderTree className="w-3.5 h-3.5" />
-        </button>
-        <button
-          onClick={() => dispatch(setActiveMobileTab('editor'))}
-          className={`p-1.5 rounded-md transition-colors ${
-            activeMobileTab === 'editor' ? 'bg-surface-panel text-text-primary shadow-xs' : 'text-text-muted'
-          }`}
-          title="Editor"
-        >
-          <Code className="w-3.5 h-3.5" />
-        </button>
-        <button
-          onClick={() => dispatch(setActiveMobileTab('preview'))}
-          className={`p-1.5 rounded-md transition-colors ${
-            activeMobileTab === 'preview' ? 'bg-surface-panel text-text-primary shadow-xs' : 'text-text-muted'
-          }`}
-          title="Preview"
-        >
-          <Eye className="w-3.5 h-3.5" />
-        </button>
-        <button
-          onClick={() => dispatch(setActiveMobileTab('chat'))}
-          className={`p-1.5 rounded-md transition-colors ${
-            activeMobileTab === 'chat' ? 'bg-surface-panel text-text-primary shadow-xs' : 'text-text-muted'
-          }`}
-          title="AI Chat"
-        >
-          <MessageSquare className="w-3.5 h-3.5" />
+          <span className="hidden lg:inline">Preview</span>
         </button>
       </div>
 
       {/* Right Action Controls */}
-      <div className="flex items-center gap-1.5">
-        {/* AI Assistant Toggle Button */}
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        {/* AI Assistant Toggle Button (Mobile switches to chat view; Tablet/Desktop toggles panel) */}
         <button
+          type="button"
+          onClick={handleMobileAiToggle}
+          className={`md:hidden min-h-[36px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+            activeMobileTab === 'chat'
+              ? 'bg-accent text-white border-accent shadow-xs'
+              : 'bg-surface-elevated text-text-secondary border-subtle hover:text-text-primary'
+          }`}
+          title="Open AI Assistant"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">AI</span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => dispatch(toggleAiPanel())}
-          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+          className={`hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
             isAiPanelOpen
               ? 'bg-accent text-white border-accent shadow-xs'
               : 'bg-surface-elevated text-text-secondary border-subtle hover:text-text-primary hover:bg-surface-subtle'
@@ -228,13 +234,14 @@ export default function Header() {
           title="Toggle AI Assistant"
         >
           <Sparkles className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">AI Assistant</span>
+          <span className="hidden lg:inline">AI Assistant</span>
         </button>
 
         {/* Terminal Toggle Button */}
         <button
+          type="button"
           onClick={() => dispatch(toggleTerminal())}
-          className={`relative p-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+          className={`relative min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 p-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer flex items-center justify-center ${
             isTerminalOpen
               ? 'bg-accent-subtle text-accent border-accent-subtle'
               : 'bg-surface-elevated text-text-secondary border-subtle hover:text-text-primary'
@@ -248,10 +255,11 @@ export default function Header() {
           )}
         </button>
 
-        {/* Theme Toggle Button */}
+        {/* Theme Toggle Button (Desktop/Tablet; on Mobile available inside Drawer) */}
         <button
+          type="button"
           onClick={() => dispatch(toggleTheme())}
-          className="p-1.5 rounded-lg bg-surface-elevated hover:bg-surface-subtle text-text-secondary hover:text-text-primary border border-subtle transition-colors cursor-pointer"
+          className="hidden md:flex p-1.5 rounded-lg bg-surface-elevated hover:bg-surface-subtle text-text-secondary hover:text-text-primary border border-subtle transition-colors cursor-pointer"
           title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
           aria-label="Toggle Theme"
         >
@@ -261,6 +269,9 @@ export default function Header() {
             <Moon className="w-4 h-4" />
           )}
         </button>
+
+        {/* Authenticated User Profile Menu */}
+        <UserProfileMenu compact />
       </div>
     </header>
   );

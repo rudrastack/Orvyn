@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import "dotenv/config";
+import { buildAuthNotificationEmail } from './templates/authEmail.js';
 
 const transporter = nodemailer.createTransport({
   service: 'gmail',
@@ -13,7 +14,7 @@ const transporter = nodemailer.createTransport({
 });
 
 // Verify the connection configuration
-transporter.verify((error, success) => {
+transporter.verify((error) => {
   if (error) {
     console.error('Error connecting to email server:', error);
   } else {
@@ -21,19 +22,28 @@ transporter.verify((error, success) => {
   }
 });
 
-// Function to send email
+// Function to send email (backward-compatible signature)
 const sendEmail = async (to, subject, text, html) => {
-    const info = await transporter.sendMail({
-        from: `"Orvyn Notifications" <${process.env.EMAIL_USER}>`,
-        to,
-        subject,
-        text,
-        html,
-    });
+  if (!to) {
+    throw new Error('Recipient email address is required');
+  }
 
-    console.log("Message sent:", info.messageId);
+  const info = await transporter.sendMail({
+    from: `"Orvyn" <${process.env.EMAIL_USER}>`,
+    to,
+    subject,
+    text,
+    html,
+  });
 
-    return info;
+  console.log("Message sent:", info.messageId);
+
+  return info;
 };
 
-export default {transporter, sendEmail};
+const sendAuthNotificationEmail = async (payload) => {
+  const { subject, text, html } = buildAuthNotificationEmail(payload);
+  return sendEmail(payload?.email, subject, text, html);
+};
+
+export default { transporter, sendEmail, sendAuthNotificationEmail };

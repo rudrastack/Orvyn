@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { fetchFiles, fetchFileContent, openTab } from '../store/slices/filesSlice';
-import { setActiveMobileTab } from '../store/slices/uiSlice';
+import { setActiveMobileTab, toggleTheme } from '../store/slices/uiSlice';
+import { setViewMode } from '../store/slices/workspaceSlice';
 import FileTree from './FileTree';
 import { 
   RefreshCw, 
@@ -10,11 +11,15 @@ import {
   Sparkles, 
   Search, 
   X,
-  FileCode
+  FileCode,
+  ArrowLeft,
+  Sun,
+  Moon
 } from 'lucide-react';
 
-export default function Sidebar() {
+export default function Sidebar({ isMobileDrawer = false, onCloseDrawer }) {
   const dispatch = useDispatch();
+  const theme = useSelector((state) => state.ui.theme);
   const agentUrl = useSelector((state) => state.workspace.agentUrl);
   const sandboxId = useSelector((state) => state.workspace.sandboxId);
   const fileTree = useSelector((state) => state.files.fileTree);
@@ -35,8 +40,11 @@ export default function Sidebar() {
     if (agentUrl && filePath) {
       dispatch(openTab(filePath));
       dispatch(fetchFileContent({ agentUrl, filePath }));
-      // On mobile switch to editor view
+      // On mobile switch to editor view and close explorer drawer
       dispatch(setActiveMobileTab('editor'));
+      if (isMobileDrawer && onCloseDrawer) {
+        onCloseDrawer();
+      }
     }
   };
 
@@ -46,24 +54,38 @@ export default function Sidebar() {
     : null;
 
   return (
-    <aside className="w-60 md:w-64 h-full border-r border-subtle bg-surface-panel flex flex-col shrink-0 select-none">
+    <aside className="w-full md:w-56 lg:w-64 h-full min-h-0 min-w-0 border-r border-subtle bg-surface-panel flex flex-col shrink-0 select-none">
       {/* Sidebar Header */}
-      <div className="h-10 px-3 border-b border-subtle flex items-center justify-between text-xs text-text-secondary font-medium">
+      <div className="h-11 md:h-10 px-3 border-b border-subtle flex items-center justify-between text-xs text-text-secondary font-medium shrink-0">
         <div className="flex items-center gap-1.5">
           <FolderTree className="w-3.5 h-3.5 text-text-muted" />
           <span className="font-semibold text-text-primary">Explorer</span>
         </div>
 
-        {sandboxId && (
-          <button
-            onClick={handleRefreshFiles}
-            disabled={isLoadingFiles}
-            className="p-1 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors disabled:opacity-50 cursor-pointer"
-            title="Refresh files"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoadingFiles ? 'animate-spin' : ''}`} />
-          </button>
-        )}
+        <div className="flex items-center gap-1">
+          {sandboxId && (
+            <button
+              type="button"
+              onClick={handleRefreshFiles}
+              disabled={isLoadingFiles}
+              className="min-w-[32px] min-h-[32px] md:min-w-0 md:min-h-0 p-1.5 md:p-1 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center"
+              title="Refresh files"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingFiles ? 'animate-spin' : ''}`} />
+            </button>
+          )}
+          {isMobileDrawer && onCloseDrawer && (
+            <button
+              type="button"
+              onClick={onCloseDrawer}
+              className="min-w-[32px] min-h-[32px] p-1.5 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors cursor-pointer flex items-center justify-center"
+              title="Close Explorer"
+              aria-label="Close Explorer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Filter / Search input when files exist */}
@@ -91,7 +113,7 @@ export default function Sidebar() {
       )}
 
       {/* Sidebar Content */}
-      <div className="flex-1 overflow-y-auto px-1 py-1">
+      <div className="flex-1 min-h-0 overflow-y-auto touch-scroll px-1 py-1">
         {!sandboxId ? (
           <div className="p-4 text-center text-xs text-text-muted flex flex-col items-center justify-center h-48 gap-2">
             <Sparkles className="w-6 h-6 text-text-muted/60 stroke-1" />
@@ -130,8 +152,9 @@ export default function Sidebar() {
               filteredFiles.map((f) => (
                 <button
                   key={f}
+                  type="button"
                   onClick={() => handleSelectFile(f)}
-                  className={`w-full flex items-center gap-2 px-2 py-1.5 text-xs rounded text-left transition-colors truncate ${
+                  className={`w-full flex items-center gap-2 px-2.5 py-2 md:py-1.5 min-h-[36px] md:min-h-0 text-[13px] md:text-xs rounded text-left transition-colors truncate ${
                     selectedFile === f
                       ? 'bg-accent-subtle text-accent-primary font-medium'
                       : 'text-text-secondary hover:text-text-primary hover:bg-surface-elevated'
@@ -156,6 +179,33 @@ export default function Sidebar() {
           </div>
         )}
       </div>
+
+      {/* Mobile Drawer Footer: Project Navigation & Theme */}
+      {isMobileDrawer && (
+        <div className="p-2.5 border-t border-subtle bg-surface-elevated/40 flex items-center justify-between gap-2 shrink-0 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+          <button
+            type="button"
+            onClick={() => {
+              if (onCloseDrawer) onCloseDrawer();
+              dispatch(setViewMode('launcher'));
+            }}
+            className="flex-1 h-9 px-3 rounded-lg bg-surface-elevated hover:bg-surface-subtle border border-subtle text-xs font-medium text-text-secondary hover:text-text-primary flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>All Projects</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => dispatch(toggleTheme())}
+            className="h-9 w-9 rounded-lg bg-surface-elevated hover:bg-surface-subtle border border-subtle text-text-secondary hover:text-text-primary flex items-center justify-center shrink-0 cursor-pointer"
+            title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
+            aria-label="Toggle Theme"
+          >
+            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

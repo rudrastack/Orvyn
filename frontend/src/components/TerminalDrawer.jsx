@@ -89,20 +89,28 @@ export default function TerminalDrawer() {
       sendTerminalInput(data);
     });
 
-    // Automatically fit when the terminal container changes size.
-    const resizeObserver = new ResizeObserver(() => {
+    // Automatically fit when the terminal container or mobile keyboard changes size.
+    const handleFit = () => {
       try {
         fitAddon.fit();
       } catch (error) {
         console.warn('Terminal resize failed:', error);
       }
-    });
+    };
 
+    const resizeObserver = new ResizeObserver(handleFit);
     resizeObserver.observe(terminalContainerRef.current);
+
+    if (typeof window !== 'undefined' && window.visualViewport) {
+      window.visualViewport.addEventListener('resize', handleFit);
+    }
 
     return () => {
       inputDisposable.dispose();
       resizeObserver.disconnect();
+      if (typeof window !== 'undefined' && window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', handleFit);
+      }
 
       terminal.dispose();
       terminalRef.current = null;
@@ -146,19 +154,19 @@ export default function TerminalDrawer() {
   };
 
   return (
-    <div className="h-64 border-t border-subtle bg-terminal-bg text-terminal-text flex flex-col shrink-0 select-none z-40 transition-all duration-200">
+    <div className="h-[36dvh] min-h-[150px] max-h-[45dvh] md:h-64 md:max-h-none border-t border-subtle bg-terminal-bg text-terminal-text flex flex-col shrink-0 select-none z-40 transition-all duration-200 pb-[env(safe-area-inset-bottom)]">
 
       {/* Terminal Header */}
-      <div className="h-8 px-3 border-b border-subtle/40 bg-surface-panel/40 flex items-center justify-between text-xs text-text-muted shrink-0">
+      <div className="h-9 md:h-8 px-3 border-b border-subtle/40 bg-surface-panel/40 flex items-center justify-between gap-2 text-xs text-text-muted shrink-0">
 
-        <div className="flex items-center gap-2">
-          <TerminalIcon className="w-3.5 h-3.5 text-text-muted" />
+        <div className="flex items-center gap-2 min-w-0">
+          <TerminalIcon className="w-3.5 h-3.5 text-text-muted shrink-0" />
 
-          <span className="font-mono text-[11px] font-semibold text-text-secondary">
+          <span className="font-mono text-[11px] font-semibold text-text-secondary truncate">
             Terminal {sandboxId ? `— ${sandboxId.substring(0, 8)}` : ''}
           </span>
 
-          <div className="flex items-center gap-1.5 ml-2 text-[10px]">
+          <div className="flex items-center gap-1.5 ml-1 sm:ml-2 text-[10px] shrink-0">
             <span
               className={`w-1.5 h-1.5 rounded-full ${getStatusColor()}`}
             />
@@ -167,18 +175,20 @@ export default function TerminalDrawer() {
           </div>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           <button
+            type="button"
             onClick={() => dispatch(clearTerminalLogs())}
-            className="p-1 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors"
+            className="min-w-[32px] min-h-[32px] md:min-w-0 md:min-h-0 p-1.5 md:p-1 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors flex items-center justify-center cursor-pointer"
             title="Clear terminal"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
 
           <button
+            type="button"
             onClick={() => dispatch(setTerminalOpen(false))}
-            className="p-1 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors"
+            className="min-w-[32px] min-h-[32px] md:min-w-0 md:min-h-0 p-1.5 md:p-1 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors flex items-center justify-center cursor-pointer"
             title="Close terminal"
           >
             <X className="w-3.5 h-3.5" />
@@ -187,7 +197,7 @@ export default function TerminalDrawer() {
       </div>
 
       {/* xterm.js Terminal */}
-      <div className="flex-1 min-h-0 overflow-hidden p-2">
+      <div className="flex-1 min-h-0 min-w-0 overflow-auto touch-scroll p-2">
         <div
           ref={terminalContainerRef}
           className="w-full h-full"

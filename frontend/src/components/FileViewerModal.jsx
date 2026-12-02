@@ -110,28 +110,28 @@ function CodeEditorView({ filePath, initialContent, onSave, isUpdating, onClose 
   return (
     <div 
       onClick={(e) => e.stopPropagation()} 
-      className="w-full max-w-4xl h-[82vh] bg-surface-panel border border-subtle rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 select-none"
+      className="w-full max-w-4xl h-[88dvh] sm:h-[82dvh] bg-surface-panel border border-subtle rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 select-none"
     >
       {/* Header */}
-      <div className="h-13 px-4 border-b border-subtle flex items-center justify-between bg-surface-elevated/40 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0 pr-3">
+      <div className="h-13 px-3 sm:px-4 border-b border-subtle flex items-center justify-between gap-2 bg-surface-elevated/40 shrink-0">
+        <div className="flex items-center gap-2 min-w-0 pr-1">
           {getFileIcon(filePath)}
           <span className="text-xs font-semibold text-text-primary truncate">
             {filePath}
           </span>
           {isEditing ? (
-            <span className="text-[10px] uppercase font-bold tracking-wider text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20 shrink-0">
+            <span className="hidden sm:inline-flex text-[10px] uppercase font-bold tracking-wider text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20 shrink-0">
               Editing
             </span>
           ) : (
-            <span className="text-[10px] uppercase font-medium tracking-wider text-text-muted bg-surface-elevated px-2 py-0.5 rounded-full border border-subtle shrink-0">
+            <span className="hidden sm:inline-flex text-[10px] uppercase font-medium tracking-wider text-text-muted bg-surface-elevated px-2 py-0.5 rounded-full border border-subtle shrink-0">
               Read Only
             </span>
           )}
         </div>
 
         {/* Action Controls - Evenly Sized and Aligned */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {!isEditing ? (
             <>
               <button
@@ -140,7 +140,7 @@ function CodeEditorView({ filePath, initialContent, onSave, isUpdating, onClose 
                   setEditBuffer(initialContent || '');
                   setIsEditing(true);
                 }}
-                className="h-8 px-3 rounded-lg text-xs font-medium bg-surface-panel hover:bg-surface-elevated text-text-secondary hover:text-text-primary border border-subtle transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium bg-surface-panel hover:bg-surface-elevated text-text-secondary hover:text-text-primary border border-subtle transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                 title="Edit this file"
               >
                 <Edit3 className="w-3.5 h-3.5" />
@@ -150,7 +150,7 @@ function CodeEditorView({ filePath, initialContent, onSave, isUpdating, onClose 
               <button
                 type="button"
                 onClick={onClose}
-                className="h-8 px-3 rounded-lg text-xs font-medium bg-surface-panel hover:bg-surface-elevated text-text-secondary hover:text-text-primary border border-subtle transition-colors inline-flex items-center gap-1 cursor-pointer"
+                className="hidden sm:inline-flex h-8 px-3 rounded-lg text-xs font-medium bg-surface-panel hover:bg-surface-elevated text-text-secondary hover:text-text-primary border border-subtle transition-colors items-center gap-1 cursor-pointer"
                 title="Close viewer"
               >
                 <span>Cancel</span>
@@ -161,11 +161,11 @@ function CodeEditorView({ filePath, initialContent, onSave, isUpdating, onClose 
               <button
                 type="button"
                 onClick={handleCancelEdit}
-                className="h-8 px-3 rounded-lg text-xs font-medium bg-surface-panel hover:bg-surface-elevated text-text-secondary hover:text-text-primary border border-subtle transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-8 px-2.5 sm:px-3 rounded-lg text-xs font-medium bg-surface-panel hover:bg-surface-elevated text-text-secondary hover:text-text-primary border border-subtle transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                 title="Cancel changes"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Cancel Edit</span>
+                <span className="hidden sm:inline">Cancel Edit</span>
               </button>
 
               <button
@@ -303,12 +303,12 @@ export default function FileViewerModal() {
   return (
     <div 
       onClick={handleClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
     >
       {isLoadingContent ? (
         <div 
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-4xl h-[82vh] bg-surface-panel border border-subtle rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+          className="w-full max-w-4xl h-[88dvh] sm:h-[82dvh] bg-surface-panel border border-subtle rounded-2xl shadow-2xl flex flex-col overflow-hidden"
         >
           {/* Header with working Cancel button while loading */}
           <div className="h-13 px-4 border-b border-subtle flex items-center justify-between bg-surface-elevated/40 shrink-0">

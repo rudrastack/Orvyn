@@ -56,6 +56,52 @@ async function extractErrorMessage(response, defaultMsg) {
 }
 
 /**
+ * Fetches the currently authenticated user via HTTP-only JWT cookie.
+ * @returns {Promise<{ authenticated: boolean, user: { id: string, name: string, email: string, avatar: string } | null }>}
+ */
+export async function fetchCurrentUser() {
+  const response = await fetch('/api/auth/me', {
+    method: 'GET',
+    headers: { 'Accept': 'application/json' },
+    credentials: 'include'
+  });
+
+  if (response.status === 401) {
+    return { authenticated: false, user: null };
+  }
+
+  if (!response.ok) {
+    throw new Error(await extractErrorMessage(response, 'Failed to verify session'));
+  }
+
+  const data = await response.json();
+  if (!data || !data.user) {
+    return { authenticated: false, user: null };
+  }
+
+  return {
+    authenticated: true,
+    user: data.user
+  };
+}
+
+/**
+ * Logs out the current user by invalidating the HTTP-only auth cookie.
+ * @returns {Promise<void>}
+ */
+export async function logoutUser() {
+  const response = await fetch('/api/auth/logout', {
+    method: 'POST',
+    headers: { 'Accept': 'application/json' },
+    credentials: 'include'
+  });
+
+  if (!response.ok) {
+    throw new Error(await extractErrorMessage(response, 'Failed to log out'));
+  }
+}
+
+/**
  * API 1: Creates a new project in MongoDB.
  * @param {string} title
  * @returns {Promise<{ message: string, project: { _id: string, title: string, user: string, __v: number } }>}

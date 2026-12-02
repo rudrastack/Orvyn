@@ -8,6 +8,7 @@ import {
   saveFileContent,
   openFileModal 
 } from '../store/slices/filesSlice';
+import { setMobileExplorerOpen } from '../store/slices/uiSlice';
 import { useToast } from './Toast';
 import { 
   FileCode, 
@@ -115,6 +116,17 @@ export default function CodeEditor() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [activeTab, isCurrentFileDirty, isUpdating, handleSave]);
 
+  // Return focus to editor when mobile explorer drawer closes
+  useEffect(() => {
+    const handleFocusEditor = () => {
+      if (textareaRef.current) {
+        textareaRef.current.focus({ preventScroll: true });
+      }
+    };
+    window.addEventListener('orvyn:focus-editor', handleFocusEditor);
+    return () => window.removeEventListener('orvyn:focus-editor', handleFocusEditor);
+  }, []);
+
   // Sync line numbers scroll with textarea scroll
   const handleScroll = () => {
     if (textareaRef.current && lineNumbersRef.current) {
@@ -164,16 +176,25 @@ export default function CodeEditor() {
   // Empty state when no tabs are open
   if (!activeTab || openTabs.length === 0) {
     return (
-      <div className="flex-1 h-full flex flex-col items-center justify-center bg-surface-base text-text-muted p-6 select-none">
+      <div className="flex-1 min-w-0 min-h-0 h-full flex flex-col items-center justify-center bg-surface-base text-text-muted p-6 select-none overflow-y-auto touch-scroll">
         <div className="w-16 h-16 rounded-2xl bg-surface-panel border border-subtle flex items-center justify-center mb-4 text-text-secondary">
           <Code2 className="w-8 h-8 stroke-1 text-accent-primary" />
         </div>
         <h3 className="text-base font-bold text-text-primary mb-1">
           No File Open
         </h3>
-        <p className="text-xs text-text-muted text-center max-w-sm mb-6 leading-relaxed">
-          Select a file from the explorer on the left to start editing. Changes can be saved directly with <kbd className="px-1.5 py-0.5 rounded bg-surface-elevated border border-subtle font-mono text-[10px] text-text-secondary">Ctrl</kbd> + <kbd className="px-1.5 py-0.5 rounded bg-surface-elevated border border-subtle font-mono text-[10px] text-text-secondary">S</kbd>.
+        <p className="text-xs text-text-muted text-center max-w-sm mb-5 leading-relaxed">
+          Select a file from the explorer to start editing. Changes can be saved directly with <kbd className="px-1.5 py-0.5 rounded bg-surface-elevated border border-subtle font-mono text-[10px] text-text-secondary">Ctrl</kbd> + <kbd className="px-1.5 py-0.5 rounded bg-surface-elevated border border-subtle font-mono text-[10px] text-text-secondary">S</kbd>.
         </p>
+
+        <button
+          type="button"
+          onClick={() => dispatch(setMobileExplorerOpen(true))}
+          className="md:hidden mb-5 px-4 py-2 rounded-lg bg-accent text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+        >
+          <FolderOpen className="w-4 h-4" />
+          <span>Open File Explorer</span>
+        </button>
 
         <div className="grid grid-cols-2 gap-3 text-xs max-w-xs w-full">
           <div className="p-2.5 rounded-lg bg-surface-panel border border-subtle text-left">
@@ -190,9 +211,9 @@ export default function CodeEditor() {
   }
 
   return (
-    <div className="flex-1 h-full flex flex-col bg-surface-base overflow-hidden select-none">
+    <div className="flex-1 min-w-0 min-h-0 h-full flex flex-col bg-surface-base overflow-hidden select-none">
       {/* File Tabs Bar */}
-      <div className="h-10 px-2 bg-surface-panel border-b border-subtle flex items-center gap-1 overflow-x-auto shrink-0 scrollbar-none">
+      <div className="h-11 md:h-10 px-2 bg-surface-panel border-b border-subtle flex items-center gap-1 overflow-x-auto touch-scroll shrink-0 scrollbar-none">
         {openTabs.map((tabPath) => {
           const isActive = tabPath === activeTab;
           const isDirty = !!dirtyTabs[tabPath];
@@ -202,7 +223,7 @@ export default function CodeEditor() {
             <div
               key={tabPath}
               onClick={() => dispatch(setActiveTab(tabPath))}
-              className={`group flex items-center gap-2 px-3 py-1.5 rounded-t-lg border-t-2 text-xs font-medium transition-all cursor-pointer shrink-0 max-w-[200px] ${
+              className={`group flex items-center gap-2 px-3 py-2 md:py-1.5 rounded-t-lg border-t-2 text-xs font-medium transition-all cursor-pointer shrink-0 max-w-[180px] sm:max-w-[200px] ${
                 isActive
                   ? 'bg-surface-base text-text-primary border-accent shadow-xs'
                   : 'bg-surface-elevated/40 hover:bg-surface-elevated text-text-muted hover:text-text-secondary border-transparent'
@@ -220,7 +241,7 @@ export default function CodeEditor() {
                       e.stopPropagation();
                       dispatch(closeTab(tabPath));
                     }}
-                    className="w-2 h-2 rounded-full bg-accent group-hover:hidden"
+                    className="hidden md:inline-block w-2 h-2 rounded-full bg-accent group-hover:hidden"
                     title="Unsaved changes"
                   />
                 ) : null}
@@ -230,8 +251,8 @@ export default function CodeEditor() {
                     e.stopPropagation();
                     dispatch(closeTab(tabPath));
                   }}
-                  className={`p-0.5 rounded hover:bg-surface-subtle text-text-muted hover:text-text-primary transition-colors ${
-                    isDirty ? 'hidden group-hover:block' : ''
+                  className={`p-1 md:p-0.5 rounded hover:bg-surface-subtle text-text-muted hover:text-text-primary transition-colors ${
+                    isDirty ? 'md:hidden md:group-hover:block' : ''
                   }`}
                   title="Close tab"
                 >
@@ -244,35 +265,37 @@ export default function CodeEditor() {
       </div>
 
       {/* Editor Toolbar & Breadcrumb */}
-      <div className="h-9 px-3 border-b border-subtle-faint bg-surface-base/80 flex items-center justify-between text-xs text-text-muted shrink-0">
+      <div className="min-h-9 px-2.5 sm:px-3 py-1 border-b border-subtle-faint bg-surface-base/80 flex items-center justify-between gap-2 text-xs text-text-muted shrink-0">
         <div className="flex items-center gap-1.5 min-w-0 font-mono text-[11px]">
           <FolderOpen className="w-3.5 h-3.5 text-text-muted shrink-0" />
           <span className="text-text-secondary truncate">{activeTab}</span>
           {isCurrentFileDirty && (
-            <span className="px-1.5 py-0.2 rounded text-[10px] font-sans font-bold bg-amber-500/10 text-amber-500 border border-amber-500/30">
+            <span className="px-1.5 py-0.2 rounded text-[10px] font-sans font-bold bg-amber-500/10 text-amber-500 border border-amber-500/30 shrink-0">
               Unsaved
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           {/* Discard changes if dirty */}
           {isCurrentFileDirty && (
             <button
+              type="button"
               onClick={handleDiscard}
-              className="flex items-center gap-1 px-2 py-1 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary text-[11px] transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-2 py-1 min-h-[30px] md:min-h-0 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary text-[11px] transition-colors cursor-pointer"
               title="Discard changes"
             >
               <RotateCcw className="w-3 h-3" />
-              <span>Discard</span>
+              <span className="hidden sm:inline">Discard</span>
             </button>
           )}
 
           {/* Save button */}
           <button
+            type="button"
             onClick={handleSave}
             disabled={!isCurrentFileDirty || isUpdating}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold transition-all cursor-pointer ${
+            className={`flex items-center gap-1 px-2.5 py-1 min-h-[30px] md:min-h-0 rounded text-xs font-semibold transition-all cursor-pointer ${
               isCurrentFileDirty
                 ? 'bg-accent text-white hover:opacity-95 shadow-xs'
                 : 'bg-surface-elevated text-text-muted opacity-60 cursor-default'
@@ -291,8 +314,9 @@ export default function CodeEditor() {
 
           {/* Copy button */}
           <button
+            type="button"
             onClick={handleCopy}
-            className="p-1 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+            className="p-1.5 md:p-1 min-w-[30px] min-h-[30px] md:min-w-0 md:min-h-0 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors cursor-pointer flex items-center justify-center"
             title="Copy file content"
           >
             {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -300,8 +324,9 @@ export default function CodeEditor() {
 
           {/* Open in Modal / Maximize button */}
           <button
+            type="button"
             onClick={() => dispatch(openFileModal(activeTab))}
-            className="p-1 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+            className="p-1.5 md:p-1 min-w-[30px] min-h-[30px] md:min-w-0 md:min-h-0 rounded hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors cursor-pointer flex items-center justify-center"
             title="Open in focused modal view"
           >
             <Maximize2 className="w-3.5 h-3.5" />
@@ -310,7 +335,7 @@ export default function CodeEditor() {
       </div>
 
       {/* Editor Body */}
-      <div className="flex-1 flex overflow-hidden relative bg-code-bg font-mono text-xs">
+      <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden relative bg-code-bg font-mono text-xs">
         {isLoadingContent ? (
           <div className="flex-1 flex items-center justify-center gap-2 text-text-muted">
             <Loader2 className="w-4 h-4 animate-spin text-accent-primary" />
@@ -321,7 +346,7 @@ export default function CodeEditor() {
             {/* Line Numbers Gutter */}
             <div
               ref={lineNumbersRef}
-              className="w-12 py-3 bg-surface-panel/40 border-r border-subtle-faint text-right pr-3 select-none overflow-hidden text-text-muted/50 font-mono text-[11px] leading-5 shrink-0"
+              className="w-10 sm:w-12 py-3 bg-surface-panel/40 border-r border-subtle-faint text-right pr-2 sm:pr-3 select-none overflow-hidden text-text-muted/50 font-mono text-[11px] leading-5 shrink-0"
               aria-hidden="true"
             >
               {Array.from({ length: lineCount }).map((_, i) => (
@@ -329,15 +354,15 @@ export default function CodeEditor() {
               ))}
             </div>
 
-            {/* Editable Textarea with synched scroll */}
-            <div className="flex-1 relative h-full overflow-hidden">
+            {/* Editable Textarea with synced scroll */}
+            <div className="flex-1 min-w-0 min-h-0 relative h-full overflow-hidden">
               <textarea
                 ref={textareaRef}
                 value={currentContent}
                 onChange={handleTextChange}
                 onKeyDown={handleKeyDown}
                 onScroll={handleScroll}
-                className="w-full h-full p-3 font-mono text-[12px] leading-5 bg-transparent text-text-primary resize-none outline-none overflow-auto whitespace-pre tab-2 select-text"
+                className="w-full h-full p-3 font-mono text-[13px] md:text-[12px] leading-5 bg-transparent text-text-primary resize-none outline-none overflow-auto touch-scroll whitespace-pre tab-2 select-text"
                 spellCheck={false}
                 autoCapitalize="off"
                 autoComplete="off"

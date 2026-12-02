@@ -46,19 +46,29 @@
     box-sizing: border-box;
   }
 
+  html {
+    height: 100%;
+    height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+  }
+
   body {
     margin: 0;
     padding: 0;
     background-color: var(--bg-base);
     color: var(--text-primary);
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    min-height: 100vh;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
     overflow: hidden;
+    overscroll-behavior: none;
   }
 
   #root {
-    width: 100vw;
-    height: 100vh;
+    width: 100%;
+    height: 100%;
     max-width: 100%;
     margin: 0;
     display: flex;
@@ -105,3 +115,55 @@
 .bg-accent-subtle { background-color: var(--accent-subtle); }
 .border-accent { border-color: var(--accent); }
 .border-accent-subtle { border-color: var(--accent-border); }
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.touch-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.xterm .xterm-viewport {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Lightweight landing & auth transitions */
+@keyframes orvynFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-orvyn-enter {
+  animation: orvynFadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-orvyn-enter-delay-1 {
+  animation: orvynFadeUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+}
+
+.animate-orvyn-enter-delay-2 {
+  animation: orvynFadeUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-orvyn-enter,
+  .animate-orvyn-enter-delay-1,
+  .animate-orvyn-enter-delay-2 {
+    animation: none !important;
+    transform: none !important;
+  }
+}

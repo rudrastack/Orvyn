@@ -46,9 +46,9 @@ export default function PreviewPanel() {
   const getViewportWidth = () => {
     switch (viewportMode) {
       case 'mobile':
-        return 'w-[375px]';
+        return 'w-full md:w-[375px] max-w-full';
       case 'tablet':
-        return 'w-[768px]';
+        return 'w-full md:w-[768px] max-w-full';
       case 'desktop':
       default:
         return 'w-full';
@@ -56,11 +56,11 @@ export default function PreviewPanel() {
   };
 
   return (
-    <div className="flex-1 h-full flex flex-col bg-surface-base overflow-hidden select-none">
+    <div className="flex-1 min-w-0 min-h-0 h-full flex flex-col bg-surface-base overflow-hidden select-none">
       {/* Preview Toolbar */}
-      <div className="h-10 px-3 border-b border-subtle bg-surface-panel flex items-center justify-between gap-2 shrink-0">
-        {/* Left: Viewport Controls */}
-        <div className="flex items-center gap-1 bg-surface-elevated p-0.5 rounded-lg border border-subtle">
+      <div className="h-11 md:h-10 px-2.5 md:px-3 border-b border-subtle bg-surface-panel flex items-center justify-between gap-1.5 sm:gap-2 shrink-0">
+        {/* Left: Viewport Controls (Tablet/Desktop) */}
+        <div className="hidden md:flex items-center gap-1 bg-surface-elevated p-0.5 rounded-lg border border-subtle shrink-0">
           <button
             onClick={() => dispatch(setViewportMode('desktop'))}
             className={`p-1 rounded-md text-xs transition-colors ${
@@ -97,15 +97,16 @@ export default function PreviewPanel() {
         </div>
 
         {/* Center: Address Bar */}
-        <div className="flex-1 max-w-md mx-2 flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-elevated border border-subtle text-xs text-text-secondary">
+        <div className="flex-1 min-w-0 max-w-md flex items-center gap-1.5 px-2.5 py-1.5 md:py-1 rounded-md bg-surface-elevated border border-subtle text-xs text-text-secondary">
           <Globe className="w-3 h-3 text-text-muted shrink-0" />
-          <span className="truncate select-all text-[11px] font-mono flex-1">
+          <span className="truncate select-all text-[11px] font-mono flex-1 min-w-0">
             {previewUrl || 'Waiting for sandbox...'}
           </span>
           {previewUrl && (
             <button
+              type="button"
               onClick={handleCopyUrl}
-              className="p-0.5 rounded hover:bg-surface-subtle text-text-muted hover:text-text-primary transition-colors cursor-pointer"
+              className="p-1 md:p-0.5 rounded hover:bg-surface-subtle text-text-muted hover:text-text-primary transition-colors cursor-pointer shrink-0"
               title="Copy URL"
             >
               {copied ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
@@ -114,23 +115,25 @@ export default function PreviewPanel() {
         </div>
 
         {/* Right: Actions */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           <button
+            type="button"
             onClick={() => {
               setIframeError(false);
               dispatch(triggerRefresh());
             }}
             disabled={!previewUrl}
-            className="p-1.5 rounded-md hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors disabled:opacity-40 cursor-pointer"
+            className="min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 p-1.5 rounded-md hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors disabled:opacity-40 cursor-pointer flex items-center justify-center"
             title="Reload Preview"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isIframeLoading && previewUrl ? 'animate-spin' : ''}`} />
           </button>
 
           <button
+            type="button"
             onClick={handleOpenExternal}
             disabled={!previewUrl}
-            className="p-1.5 rounded-md hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors disabled:opacity-40 cursor-pointer"
+            className="min-w-[36px] min-h-[36px] md:min-w-0 md:min-h-0 p-1.5 rounded-md hover:bg-surface-elevated text-text-muted hover:text-text-primary transition-colors disabled:opacity-40 cursor-pointer flex items-center justify-center"
             title="Open in New Tab"
           >
             <ExternalLink className="w-3.5 h-3.5" />
@@ -139,7 +142,7 @@ export default function PreviewPanel() {
       </div>
 
       {/* Preview Frame Container */}
-      <div className="flex-1 bg-surface-base p-2 md:p-3 flex items-center justify-center overflow-auto relative">
+      <div className="flex-1 min-h-0 min-w-0 bg-surface-base p-1.5 sm:p-2 md:p-3 flex items-center justify-center overflow-auto touch-scroll relative">
         {!previewUrl ? (
           <div className="text-center p-8 max-w-sm flex flex-col items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-surface-elevated border border-subtle flex items-center justify-center text-text-muted">
